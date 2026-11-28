@@ -275,4 +275,67 @@ describe("require-skill hook", () => {
     expect(run("Write", { file_path: "D:\\repo\\data.json" })).toBe(0);
     expect(run("Write", { file_path: "D:\\repo\\pnpm-lock.yaml" })).toBe(0);
   });
+
+  it("handles Antigravity PreToolUse payloads and checks read_file of SKILL.md", () => {
+    const agyTranscript = (skills: string[]) => {
+      const path = join(dir, `agy-${skills.join("+") || "none"}.jsonl`);
+      const lines = [
+        { source: "USER_EXPLICIT", type: "USER_INPUT", content: "hi" },
+        ...skills.map((s) => ({
+          source: "MODEL",
+          type: "PLANNER_RESPONSE",
+          tool_calls: [
+            { name: "read_file", args: { Path: JSON.stringify(join(fakeHome, ".claude", "skills", s, "SKILL.md")) } },
+          ],
+        })),
+      ];
+      writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n"));
+      return path;
+    };
+    const agy = (name: string, args: object, skills: string[] = []) => {
+      const done = spawnSync("node", [HOOK], {
+        input: JSON.stringify({
+          hookEventName: "PreToolUse",
+          toolCall: { name, args },
+          transcriptPath: agyTranscript(skills),
+          cwd: resolve(__dirname, ".."),
+        }),
+        encoding: "utf8",
+        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, REQUIRE_SKILL_GH: fakeGh },
+      });
+      expect(done.status).toBe(0);
+      return JSON.parse(done.stdout);
+    };
+
+    expect(agy("run_command", { CommandLine: 'git commit -m "no paths"' }).decision).toBe("deny");
+    expect(agy("run_command", { CommandLine: 'git commit -m "ok" -- docs/a.md' })).toEqual({ decision: "allow" });
+    const denied = agy("edit_file", { Path: "D:\\repo\\src\\a.ts" });
+    expect(denied.decision).toBe("deny");
+    expect(denied.reason).toContain("writing-comments");
+    expect(agy("edit_file", { Path: "D:\\repo\\src\\a.ts" }, ["writing-comments"])).toEqual({ decision: "allow" });
+    expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" }).decision).toBe("deny");
+    expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" }, ["updating-docs"])).toEqual({
+      decision: "allow",
+    });
+    expect(agy("multi_replace_file_content", { TargetFile: "D:\\repo\\src\\a.ts" }).decision).toBe("deny");
+    const created = agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["writing-comments"]);
+    expect(created.decision).toBe("deny");
+    expect(created.reason).toContain("searching-before-building");
+    expect(
+      agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["searching-before-building", "writing-comments"]),
+    ).toEqual({
+      decision: "allow",
+    });
+    // Antigravity artifacts and scratch files under brain/ do not require project skills.
+    expect(agy("write_file", { Path: "D:\\profile\\.gemini\\antigravity\\brain\\id1\\scratch\\pr.md" })).toEqual({
+      decision: "allow",
+    });
+    expect(agy("write_file", { Path: "D:\\profile\\.gemini\\antigravity\\brain\\id1\\scratch\\tmp.py" })).toEqual({
+      decision: "allow",
+    });
+    expect(agy("write_file", { Path: join(fakeHome, ".gemini", "AGENTS.md") }, ALL).decision).toBe("deny");
+    expect(agy("edit_file", { Path: join(fakeHome, ".claude", "hooks", "reply-length.mjs") }, ALL).decision).toBe(
+      "deny",
+    );
+  });
 });
