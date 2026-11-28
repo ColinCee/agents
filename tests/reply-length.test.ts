@@ -43,3 +43,55 @@ test("tells an agent in the trial's On half that its last reply ran long, and sa
   expect(JSON.parse(run(200, "s1")).hookSpecificOutput.additionalContext).toContain("200 words");
   expect(run(140, "s1")).toBe("");
 });
+
+test("counts Antigravity closing replies, injects via PreInvocation, and skips mid-turn, wakeup or subagent calls", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-length-agy-"));
+  const transcript = join(dir, "transcript.jsonl");
+  const user = (content: string) => ({ source: "USER_EXPLICIT", type: "USER_INPUT", content });
+  const plan = (content: string, tool_calls?: { name: string }[]) => ({
+    source: "MODEL",
+    type: "PLANNER_RESPONSE",
+    content,
+    ...(tool_calls ? { tool_calls } : {}),
+  });
+  const words = (n: number) => Array(n).fill("word").join(" ");
+  const entries = [
+    user("old"),
+    plan(words(300)),
+    user("next"),
+    plan("working", [{ name: "run_command" }]),
+    plan(words(160), [{ name: "ask_question" }]),
+    plan("", [{ name: "update_steps" }]),
+  ];
+  expect(closingWords(entries)).toBe(160);
+  expect(closingWords([...entries, plan("", [{ name: "read_file" }])])).toBe(0);
+  // Subagent transcripts have no USER_INPUT and must not trigger reminders.
+  expect(closingWords([{ source: "SYSTEM", type: "SYSTEM_MESSAGE", content: "brief" }, plan(words(200))])).toBe(0);
+
+  const run = (lines: object[]) => {
+    writeFileSync(transcript, lines.map((e) => JSON.stringify(e)).join("\n"));
+    const input = { conversationId: "c1", transcriptPath: transcript, invocationNum: 1 };
+    return JSON.parse(
+      spawnSync("node", [resolve(import.meta.dirname, "..", "home", "hooks", "reply-length.mjs")], {
+        input: JSON.stringify(input),
+        encoding: "utf8",
+      }).stdout,
+    );
+  };
+  const long = run([user("q"), plan(words(180), [{ name: "ask_question" }]), user("follow-up")]);
+  expect(long.injectSteps[0].systemMessage.systemMessage).toContain("180 words");
+  expect(run([user("q"), plan(words(100)), user("follow-up")])).toEqual({});
+  // Mid-turn (no trailing USER_INPUT), wakeup SYSTEM_MESSAGE, or already-warned turns stay silent.
+  expect(run([user("q"), plan(words(180), [{ name: "update_steps" }])])).toEqual({});
+  expect(run([user("q"), plan(words(180)), { source: "SYSTEM", type: "SYSTEM_MESSAGE", content: "wakeup" }])).toEqual(
+    {},
+  );
+  expect(
+    run([
+      user("q"),
+      plan(words(180)),
+      user("follow-up"),
+      { source: "SYSTEM", type: "SYSTEM_MESSAGE", content: "Your last closing reply to the user was 180 words" },
+    ]),
+  ).toEqual({});
+});

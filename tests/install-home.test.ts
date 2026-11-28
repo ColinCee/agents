@@ -181,6 +181,32 @@ test("exits 2 and leaves invalid or non-object skills.json untouched", () => {
   }
 });
 
+test("wires Antigravity hooks into hooks.json, keeps other hooks, and exits 2 on invalid JSON", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const hooksJson = join(home, ".gemini", "config", "hooks.json");
+  mkdirSync(join(home, ".gemini", "config"), { recursive: true });
+  const custom = { PostToolUse: [{ matcher: "run_command", hooks: [{ type: "command", command: "echo hi" }] }] };
+  writeFileSync(hooksJson, JSON.stringify({ custom }));
+  install(home, "--apply");
+  const hooks = JSON.parse(readFileSync(hooksJson, "utf8"));
+  expect(hooks.custom).toEqual(custom);
+  expect(hooks["require-skill"].PreToolUse[0].hooks[0].command).toContain("require-skill.mjs");
+  expect(hooks["reply-length"].PreInvocation[0].command).toContain("reply-length.mjs");
+  install(home);
+
+  for (const bad of ["{not json", "[]"]) {
+    writeFileSync(hooksJson, bad);
+    let status: number | undefined;
+    try {
+      install(home, "--apply");
+    } catch (e) {
+      status = (e as { status?: number }).status;
+    }
+    expect(status).toBe(2);
+    expect(readFileSync(hooksJson, "utf8")).toBe(bad);
+  }
+});
+
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude"));

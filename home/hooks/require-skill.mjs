@@ -1,17 +1,20 @@
-// A Claude Code PreToolUse hook (Bash, PowerShell, Edit, Write, MultiEdit): refuse a step until the session has loaded
-// the skill for it, and refuse a commit that names no paths. Rules that only point at a skill loaded it about 1 time
-// in 3; this refusal loaded shipping-prs every time. It also refuses a merge, or a push to main, whose checks have not
-// passed: GitHub's free plan cannot require checks on a private repository, so this is the required check.
+// A PreToolUse hook for Claude Code and Antigravity: refuse a step until the session has loaded the skill for it,
+// and refuse a commit that names no paths. Rules that only point at a skill loaded it about 1 time in 3; this refusal
+// loaded shipping-prs every time. It also refuses a merge, or a push to main, whose checks have not passed: GitHub's
+// free plan cannot require checks on a private repository, so this is the required check.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
-const tool = String(input.tool_name ?? "");
-const command = String(input.tool_input?.command ?? "");
-const file = String(input.tool_input?.file_path ?? "").replaceAll("\\", "/");
+const antigravity = Boolean(input.toolCall);
+const args = input.toolCall?.args ?? input.tool_input ?? {};
+const tool = String(input.toolCall?.name ?? input.tool_name ?? "");
+const command = String(args.CommandLine ?? args.command ?? "");
+const file = String(args.Path ?? args.TargetFile ?? args.file_path ?? "").replaceAll("\\", "/");
 const home = homedir().replaceAll("\\", "/").toLowerCase();
+const expandHome = (p) => String(p).replace(/^~(?=[\\/]|$)/, homedir());
 // Copies installed from the agents repo: an edit here is lost at the next install.
 // Skills count only when install-home's list or npx skills' lock says they came from the agents repo; other skills
 // stay editable.
@@ -27,6 +30,8 @@ fromRepo = fromRepo.map((name) => `.claude/skills/${String(name).toLowerCase()}/
 const installed = [
   ...fromRepo,
   ".claude/hooks/require-skill.mjs",
+  ".claude/hooks/reply-length.mjs",
+  ".claude/hooks/rule-groups.mjs",
   ".claude/agents.md",
   ".claude/claude.md",
   ".codex/agents.md",
@@ -43,17 +48,26 @@ const mergeApi = at("gh", "api\\b[^;&|\\n]*\\/pulls\\/\\d+\\/merge\\b");
 const firstPush = git("push\\b[^;&|\\n]*\\s(-u|--set-upstream)\\b");
 const commit = git("commit\\b");
 const measuring = /(^|[;&|(\n]\s*)(hyperfine\b|(npm|pnpm) run bench\b)/;
-// Docs and code in a project, since code carries comments; not the app's memory, plans or scratch files.
+// Docs and code in a project, since code carries comments; not the app's memory, plans, artifacts or scratch files.
 const isDoc =
   /\.(md|py|[cm]?[jt]sx?|ya?ml|sh|ps1|css|html|sql|toml|go|rs|java|kt|swift|cs|c|cpp|h|rb|php|gd|gdshader)$/i.test(file) &&
-  !/\/\.claude\/(projects|plans)\/|\/AppData\/Local\/Temp\/|^\/tmp\/|\/scratchpad\/|\/node_modules\/|lock\.ya?ml$|\.min\.|\.d\.ts$/i.test(file);
+  !/\/\.claude\/(projects|plans)\/|\/\.gemini\/antigravity(?:-[^/]+)?\/brain\/|\/AppData\/Local\/Temp\/|^\/tmp\/|\/scratchpad\/|\/node_modules\/|lock\.ya?ml$|\.min\.|\.d\.ts$/i.test(file);
 // Agent rules, skills and their references, decision records, and the agents repo's home/ (its rules and this hook).
 // A Linux /home/ path does not match: only home/core.md, present.md, local.md, home/hooks/ and home/trials/ do.
 const isRule = /(^|\/)(AGENTS|CLAUDE|SKILL)\.md$|\/skills\/[^/]+\/references\/|\/docs\/adr\/|\/home\/((core|present|local)\.md|(hooks|trials)\/[^/]+)$/i.test(file);
 
 function refuse(message) {
+  if (antigravity) {
+    console.log(JSON.stringify({ decision: "deny", reason: message }));
+    process.exit(0);
+  }
   console.error(message);
   process.exit(2);
+}
+
+function allow() {
+  if (antigravity) console.log(JSON.stringify({ decision: "allow" }));
+  process.exit(0);
 }
 
 // The command as gh and git read it. Quoted text after `bash -c`, `pwsh -Command` or `cmd /c` is code, so it is read
@@ -73,7 +87,7 @@ const plain = command
 // The folder a command at `index` runs in: the session's, moved by each cd, Set-Location or pushd before it.
 // Git Bash spells D:\x as /d/x.
 function folderAt(index, also) {
-  let dir = input.cwd;
+  let dir = args.Cwd || input.cwd || input.workspacePaths?.[0];
   const moves = /(?:^|[;&|(\n]\s*)(?:cd|chdir|pushd|Set-Location|sl|Push-Location)(?:\s+-(?:Literal)?Path|\s+--)?\s+([^\s;&|)]+)/gi;
   const to = [...plain.slice(0, index).matchAll(moves)].map((m) => m[1]);
   for (let path of [...to, also].filter((p) => p && p !== "-")) {
@@ -153,24 +167,61 @@ function pushesToMain(text) {
   return found;
 }
 
+// Antigravity logs tool_calls[].args.Path as a JSON-encoded string inside the JSONL line.
+function skillReadInAntigravity(transcript, skill) {
+  const suffix = `/${skill.toLowerCase()}/skill.md`;
+  for (const line of transcript.split("\n")) {
+    if (!/skill\.md/i.test(line)) continue;
+    try {
+      const entry = JSON.parse(line);
+      for (const tc of entry.tool_calls ?? []) {
+        if (tc.name !== "read_file" && tc.name !== "view_file") continue;
+        let raw = tc.args?.Path ?? tc.args?.AbsolutePath;
+        if (typeof raw !== "string") continue;
+        if (raw.startsWith('"') && raw.endsWith('"')) {
+          try {
+            raw = JSON.parse(raw);
+          } catch {}
+        }
+        if (String(raw).replaceAll("\\", "/").toLowerCase().endsWith(suffix)) return true;
+      }
+    } catch {}
+  }
+  return false;
+}
+
 function needs(skill, why) {
   let transcript = "";
-  // A subagent's own Skill calls are in its file beside the session's, not in transcript_path.
-  const own = input.agent_id && input.transcript_path
-    ? `${String(input.transcript_path).replace(/\.jsonl$/, "")}/subagents/agent-${input.agent_id}.jsonl`
-    : "";
-  for (const path of [input.transcript_path, input.agent_transcript_path, own].filter(Boolean)) {
+  const paths = antigravity
+    ? [input.transcriptPath ? expandHome(input.transcriptPath) : ""]
+    : [
+        input.transcript_path,
+        input.agent_transcript_path,
+        // A subagent's own Skill calls are in its file beside the session's, not in transcript_path.
+        input.agent_id && input.transcript_path
+          ? `${String(input.transcript_path).replace(/\.jsonl$/, "")}/subagents/agent-${input.agent_id}.jsonl`
+          : "",
+      ];
+  for (const path of paths.filter(Boolean)) {
     try {
       transcript += readFileSync(path, "utf8");
     } catch {}
   }
   if (!transcript) return; // nothing to check against: never trap an agent
+  if (antigravity) {
+    if (!skillReadInAntigravity(transcript, skill))
+      refuse(`Read the ${skill} SKILL.md before ${why}, and follow it.`);
+    return;
+  }
   // The Skill tool call itself, not any text that merely mentions the skill.
   if (!transcript.includes(`"name":"Skill","input":{"skill":"${skill}"`))
     refuse(`Load the ${skill} skill with the Skill tool (a slash command does not count) before ${why}, and follow it.`);
 }
 
-if (tool === "Bash" || tool === "PowerShell") {
+const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_command";
+const isCreate = tool === "Write" || tool === "write_file" || tool === "write_to_file";
+
+if (isShell) {
   // Quoted text is data (a commit message, a search pattern like "| git commit"), never a command to check.
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   // The paths may follow a message holding ; or &&, so look for `-- <path>` anywhere after `commit`. Amends, empty
@@ -217,8 +268,8 @@ else if (isDoc && isRule) needs("recording-learnings", "changing agent rules, a 
 else if (isDoc && /\.md$/i.test(file)) needs("updating-docs", "writing or changing a document");
 else if (isDoc) {
   // A new code file is the first moment something gets built, and the cheapest one to find that a tool already does it.
-  if (tool === "Write" && !existsSync(file))
+  if (isCreate && !existsSync(file))
     needs("searching-before-building", "creating a code file (search for a tool that already does its job first)");
   needs("writing-comments", "writing or changing code (its comments follow it)");
 }
-process.exit(0);
+allow();

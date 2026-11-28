@@ -31,10 +31,10 @@ With --apply, joins them into ~/.claude/AGENTS.md, ~/.codex/AGENTS.md (Codex) an
 copies every skill in skills/ to ~/.claude/skills/ (and downloads the skills kept in other repos, such as
 reaching-homelab-devices, except where CI=true; one that does not load is named and the run exits 1), points
 ~/.gemini/config/skills.json at ~/.claude/skills (keeping any other entries in that file), copies the hooks in
-home/hooks/ to ~/.claude/hooks/ with their entries in ~/.claude/settings.json, where it also turns Claude Code's auto
-memory off (only those; the rest of the file is kept), the rule trials in home/trials/ to ~/.claude/trials/ (Codex and
-Antigravity, which run no hook, get each trial's rule in their AGENTS.md; an installed trial that has left the repo is
-removed), and writes ~/.claude/CLAUDE.md as one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and
+home/hooks/ to ~/.claude/hooks/ with their entries in ~/.claude/settings.json (where it also turns Claude Code's auto
+memory off; the rest of the file is kept) and ~/.gemini/config/hooks.json (keeping other hooks), the rule trials in
+home/trials/ to ~/.claude/trials/ (Codex and Antigravity do not run rule-groups.mjs, so they get each trial's rule in
+their AGENTS.md; an installed trial that has left the repo is removed), and writes ~/.claude/CLAUDE.md as one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and
 the import pulls AGENTS.md in. Any file it replaces is first kept as <name>.<date-time>.bak beside it; a skill it
 installed that has left the repo is removed from ~/.claude/skills/, and old npx skills copies of this repo's skills are
 removed from ~/.agents/skills/, kept first in skills-replaced/ beside them. Copies, not links: Windows without
@@ -138,15 +138,17 @@ function listedBefore(): string[] {
   return Array.isArray(listed) ? listed.map(String) : [];
 }
 
+const hookCommand = (file: string): string =>
+  `node "${join(homedir(), ".claude", "hooks", file).replaceAll("\\", "/")}"`;
+
 // The hook's PreToolUse entry in ~/.claude/settings.json, so every machine runs the same checks. Only the entry whose
 // command runs require-skill.mjs is replaced or added; every other setting and hook stays as it was, but one: the
 // auto memory is turned off, since it stays on one machine and what an agent learns belongs in git (recording-learnings).
 function settingsTarget(): [string, Buffer] {
   const path = join(homedir(), ".claude", "settings.json");
   const settings = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-  const run = (file: string) => `node "${join(homedir(), ".claude", "hooks", file).replaceAll("\\", "/")}"`;
   const place = (event: string, file: string, matcher?: string) => {
-    const entry = { ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: run(file) }] };
+    const entry = { ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: hookCommand(file) }] };
     const ours = (e: { hooks?: { command?: string }[] }) => e.hooks?.some((h) => h.command?.includes(file));
     const now: object[] = settings.hooks?.[event] ?? [];
     const at = now.findIndex(ours);
@@ -161,6 +163,29 @@ function settingsTarget(): [string, Buffer] {
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
   // Same settings in other formatting count as matching, so a hand-formatted file is left alone.
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(settings);
+  return [path, same ? readFileSync(path) : want];
+}
+
+// Wire the same hook scripts into Antigravity's ~/.gemini/config/hooks.json, keeping any other named hooks.
+function geminiHooksTarget(): [string, Buffer] {
+  const path = join(homedir(), ".gemini", "config", "hooks.json");
+  const parsed: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("expected a JSON object");
+  const config = parsed as Record<string, unknown>;
+  // Antigravity App uses edit_file/write_file while IDE and CLI also use replace_file_content/write_to_file.
+  config["require-skill"] = {
+    PreToolUse: [
+      {
+        matcher: "run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
+        hooks: [{ type: "command", command: hookCommand("require-skill.mjs") }],
+      },
+    ],
+  };
+  config["reply-length"] = {
+    PreInvocation: [{ type: "command", command: hookCommand("reply-length.mjs") }],
+  };
+  const want = Buffer.from(`${JSON.stringify(config, null, 2)}\n`);
+  const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(config);
   return [path, same ? readFileSync(path) : want];
 }
 
@@ -267,6 +292,14 @@ async function main(): Promise<number> {
   } catch (e) {
     console.error(
       `Error: ~/.gemini/config/skills.json is not valid JSON, so it was left alone: ${(e as Error).message}`,
+    );
+    return 2;
+  }
+  try {
+    targets.push(geminiHooksTarget());
+  } catch (e) {
+    console.error(
+      `Error: ~/.gemini/config/hooks.json is not valid JSON, so it was left alone: ${(e as Error).message}`,
     );
     return 2;
   }
