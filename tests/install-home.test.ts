@@ -53,7 +53,7 @@ test("--cloud leaves out local.md", () => {
   install(home, "--unattended");
 });
 
-test("installs the rule trials for the hook, gives Codex their rules, and removes a trial that has left the repo", () => {
+test("installs the rule trials for the hook, gives Codex and Antigravity their rules, and removes a trial that has left the repo", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   const installed = join(home, ".claude", "trials");
   mkdirSync(installed, { recursive: true });
@@ -62,6 +62,8 @@ test("installs the rule trials for the hook, gives Codex their rules, and remove
   const trials = existsSync(join(HOME, "trials")) ? readdirSync(join(HOME, "trials")) : [];
   expect(readdirSync(installed).sort()).toEqual(trials.sort());
   const codex = readFileSync(join(home, ".codex", "AGENTS.md"), "utf8");
+  const gemini = readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8");
+  expect(gemini).toBe(codex);
   expect(codex.startsWith(RULES)).toBe(true);
   for (const f of trials) {
     const on = /^## On\n([\s\S]*?)(?=^## |(?![\s\S]))/m
@@ -116,6 +118,67 @@ test("removes a skill it installed that has left the repo, keeping a copy, and l
   expect(listed).toContain("shipping-prs");
   expect(listed).not.toContain("old-listed");
   install(home);
+});
+
+test("points Antigravity at ~/.claude/skills, keeps other entries, and cleans stale ~/.agents/skills copies", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const skillsJson = join(home, ".gemini", "config", "skills.json");
+  mkdirSync(join(home, ".gemini", "config"), { recursive: true });
+  // An existing tilde entry with a trailing slash is upgraded in place, never duplicated.
+  writeFileSync(skillsJson, JSON.stringify({ entries: [{ path: "~/other-skills" }, { path: "~/.claude/skills/" }] }));
+  const agentsSkills = join(home, ".agents", "skills");
+  for (const name of ["old-locked", "shipping-prs", "reused-name", "someone-elses"]) {
+    mkdirSync(join(agentsSkills, name), { recursive: true });
+    writeFileSync(join(agentsSkills, name, "SKILL.md"), `${name}\n`);
+  }
+  mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
+  writeFileSync(join(home, ".claude", "hooks", "installed-skills.json"), '["reused-name"]');
+  writeFileSync(
+    join(home, ".agents", ".skill-lock.json"),
+    JSON.stringify({
+      skills: {
+        "old-locked": { source: "ColinCee/agents" },
+        "shipping-prs": { source: "ColinCee/agents" },
+        "reused-name": { source: "x/y" },
+        "someone-elses": { source: "x/y" },
+      },
+    }),
+  );
+  // Dry-run reports differences without changing skills.json or removing ~/.agents/skills copies.
+  expect(() => install(home)).toThrow();
+  expect(existsSync(join(agentsSkills, "old-locked"))).toBe(true);
+  expect(existsSync(join(agentsSkills, "shipping-prs"))).toBe(true);
+  install(home, "--apply");
+  const config = JSON.parse(readFileSync(skillsJson, "utf8"));
+  expect(config.entries).toEqual([
+    { path: "~/other-skills" },
+    { path: join(home, ".claude", "skills"), exclude: [".trash", "synced"] },
+  ]);
+  expect(existsSync(join(agentsSkills, "old-locked"))).toBe(false);
+  expect(existsSync(join(agentsSkills, "shipping-prs"))).toBe(false);
+  expect(existsSync(join(agentsSkills, "reused-name"))).toBe(true);
+  expect(existsSync(join(agentsSkills, "someone-elses"))).toBe(true);
+  const replaced = readdirSync(join(home, ".agents", "skills-replaced"));
+  expect(replaced.some((f) => f.startsWith("old-locked."))).toBe(true);
+  expect(replaced.some((f) => f.startsWith("shipping-prs."))).toBe(true);
+  install(home);
+});
+
+test("exits 2 and leaves invalid or non-object skills.json untouched", () => {
+  for (const bad of ["{not json", "[]"]) {
+    const home = mkdtempSync(join(tmpdir(), "install-home-"));
+    const skillsJson = join(home, ".gemini", "config", "skills.json");
+    mkdirSync(join(home, ".gemini", "config"), { recursive: true });
+    writeFileSync(skillsJson, bad);
+    let status: number | undefined;
+    try {
+      install(home, "--apply");
+    } catch (e) {
+      status = (e as { status?: number }).status;
+    }
+    expect(status).toBe(2);
+    expect(readFileSync(skillsJson, "utf8")).toBe(bad);
+  }
 });
 
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {
