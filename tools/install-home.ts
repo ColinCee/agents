@@ -27,16 +27,18 @@ instructions. Reports only unless --apply.
 
 They are the author's own instructions. Read them before installing them as yours.
 
-With --apply, joins them into ~/.claude/AGENTS.md and ~/.codex/AGENTS.md (Codex), copies every skill in skills/ to
-~/.claude/skills/ (and downloads the skills kept in other repos, such as reaching-homelab-devices, except where CI=true;
-one that does not load is named and the run exits 1), the hooks in home/hooks/ to ~/.claude/hooks/ with their entries
-in ~/.claude/settings.json, where it also turns Claude Code's auto memory off (only those; the rest of the file is
-kept), the rule trials in home/trials/ to ~/.claude/trials/ (Codex, which runs no hook, gets each trial's rule in its
-AGENTS.md; an installed trial that has left the repo is removed), and writes ~/.claude/CLAUDE.md as
-one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and the import pulls AGENTS.md in. Any file
-it replaces is first kept as <name>.<date-time>.bak beside it, and a skill it installed that has left the repo is
-removed, kept first in ~/.claude/skills-replaced/. Copies, not links: Windows without Developer Mode
-cannot make links.
+With --apply, joins them into ~/.claude/AGENTS.md, ~/.codex/AGENTS.md (Codex) and ~/.gemini/AGENTS.md (Antigravity),
+copies every skill in skills/ to ~/.claude/skills/ (and downloads the skills kept in other repos, such as
+reaching-homelab-devices, except where CI=true; one that does not load is named and the run exits 1), points
+~/.gemini/config/skills.json at ~/.claude/skills (keeping any other entries in that file), copies the hooks in
+home/hooks/ to ~/.claude/hooks/ with their entries in ~/.claude/settings.json, where it also turns Claude Code's auto
+memory off (only those; the rest of the file is kept), the rule trials in home/trials/ to ~/.claude/trials/ (Codex and
+Antigravity, which run no hook, get each trial's rule in their AGENTS.md; an installed trial that has left the repo is
+removed), and writes ~/.claude/CLAUDE.md as one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and
+the import pulls AGENTS.md in. Any file it replaces is first kept as <name>.<date-time>.bak beside it; a skill it
+installed that has left the repo is removed from ~/.claude/skills/, and old npx skills copies of this repo's skills are
+removed from ~/.agents/skills/, kept first in skills-replaced/ beside them. Copies, not links: Windows without
+Developer Mode cannot make links.
 
 Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 a file it installs from home/ is missing.`;
 
@@ -115,20 +117,25 @@ function skillTargets(): [string, Buffer][] {
 // The skills this installer manages, listed beside the hook: the hook refuses edits to their installed copies, and a
 // later install removes one that has left the repo. Before this list existed, npx skills' lock named them.
 const LIST = join(homedir(), ".claude", "hooks", "installed-skills.json");
-function managedBefore(): string[] {
-  const read = (path: string) => {
-    try {
-      return JSON.parse(readFileSync(path, "utf8"));
-    } catch {
-      return undefined;
-    }
-  };
-  const lock: Record<string, { source?: string }> = read(join(homedir(), ".agents", ".skill-lock.json"))?.skills ?? {};
-  const listed: unknown = read(LIST);
-  return [
-    ...(Array.isArray(listed) ? listed.map(String) : []),
-    ...Object.keys(lock).filter((name) => lock[name]?.source === "ColinCee/agents"),
-  ];
+function readJson(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+function lockedFromRepo(): string[] {
+  const lock =
+    (
+      readJson(join(homedir(), ".agents", ".skill-lock.json")) as
+        | { skills?: Record<string, { source?: string }> }
+        | undefined
+    )?.skills ?? {};
+  return Object.keys(lock).filter((name) => lock[name]?.source === "ColinCee/agents");
+}
+function listedBefore(): string[] {
+  const listed = readJson(LIST);
+  return Array.isArray(listed) ? listed.map(String) : [];
 }
 
 // The hook's PreToolUse entry in ~/.claude/settings.json, so every machine runs the same checks. Only the entry whose
@@ -154,6 +161,30 @@ function settingsTarget(): [string, Buffer] {
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
   // Same settings in other formatting count as matching, so a hand-formatted file is left alone.
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(settings);
+  return [path, same ? readFileSync(path) : want];
+}
+
+function normalPath(p: string): string {
+  const resolved = resolve(p.replace(/^~(?=[\\/]|$)/, homedir()));
+  return process.platform === "win32" || process.platform === "darwin" ? resolved.toLowerCase() : resolved;
+}
+
+// Point Antigravity at ~/.claude/skills so it loads the same skills without a second copy, keeping any other entries
+// already in ~/.gemini/config/skills.json. Antigravity does not expand `~` in skills.json, so write the absolute path.
+function geminiSkillsTarget(): [string, Buffer] {
+  const path = join(homedir(), ".gemini", "config", "skills.json");
+  const parsed: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("expected a JSON object");
+  const config = parsed as Record<string, unknown>;
+  const entries: { path?: string; exclude?: string[] }[] = Array.isArray(config.entries) ? config.entries : [];
+  // Claude Code keeps non-skill state in .trash and synced inside ~/.claude/skills.
+  const claudeSkills = join(homedir(), ".claude", "skills");
+  const entry = { path: claudeSkills, exclude: [".trash", "synced"] };
+  const target = normalPath(claudeSkills);
+  const at = entries.findIndex((e) => typeof e?.path === "string" && normalPath(e.path) === target);
+  config.entries = at < 0 ? [...entries, entry] : entries.with(at, entry);
+  const want = Buffer.from(`${JSON.stringify(config, null, 2)}\n`);
+  const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(config);
   return [path, same ? readFileSync(path) : want];
 }
 
@@ -206,13 +237,14 @@ async function main(): Promise<number> {
       .map((l) => l.trim())
       .filter(Boolean),
   );
-  const codex = trialRules.length
+  const withTrials = trialRules.length
     ? Buffer.concat([text, Buffer.from(`\n## Rules on trial\n\n${trialRules.map((r) => `- ${r}`).join("\n")}\n`)])
     : text;
   const targets: [string, Buffer][] = [
     [join(homedir(), ".claude", "AGENTS.md"), text],
     [join(homedir(), ".claude", "CLAUDE.md"), IMPORT],
-    [join(homedir(), ".codex", "AGENTS.md"), codex],
+    [join(homedir(), ".codex", "AGENTS.md"), withTrials],
+    [join(homedir(), ".gemini", "AGENTS.md"), withTrials],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
     [join(homedir(), ".claude", "hooks", "rule-groups.mjs"), readFileSync(GROUPS_HOOK)],
     [join(homedir(), ".claude", "hooks", "reply-length.mjs"), readFileSync(REPLY_HOOK)],
@@ -230,26 +262,45 @@ async function main(): Promise<number> {
     console.error(`Error: ~/.claude/settings.json is not valid JSON, so it was left alone: ${(e as Error).message}`);
     return 2;
   }
+  try {
+    targets.push(geminiSkillsTarget());
+  } catch (e) {
+    console.error(
+      `Error: ~/.gemini/config/skills.json is not valid JSON, so it was left alone: ${(e as Error).message}`,
+    );
+    return 2;
+  }
   const skills = join(homedir(), ".claude", "skills");
+  const isLink = (path: string): boolean => {
+    try {
+      return lstatSync(path).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
   // A skill folder that is a link (another installer's, such as npx skills) would be written through into its store,
   // so it becomes a real folder and every file of that skill is written.
   const linked = (path: string): string | undefined => {
     if (!path.startsWith(skills)) return undefined;
     const folder = join(skills, relative(skills, path).split(/[\\/]/)[0] ?? "");
-    try {
-      return lstatSync(folder).isSymbolicLink() ? folder : undefined;
-    } catch {
-      return undefined;
-    }
+    return isLink(folder) ? folder : undefined;
   };
   const stale = targets.filter(([path, want]) => linked(path) || !existsSync(path) || !readFileSync(path).equals(want));
   // Only names this installer put there, never another installer's skill. A plain folder name (never . or ..), and
-  // compared without case, since Windows and macOS folder names ignore it.
+  // compared without case, since Windows and macOS folder names ignore it. In ~/.agents/skills, remove every
+  // ColinCee/agents copy named in npx skills' lock (active or retired) so Antigravity does not see stale duplicates
+  // alongside ~/.claude/skills.
+  const plainName = (name: string) => /^[a-z0-9][\w.-]*$/.test(name);
   const keepNames = new Set(managed.map((name) => name.toLowerCase()));
-  const gone = [...new Set(managedBefore().map((name) => name.toLowerCase()))]
-    .filter((name) => /^[a-z0-9][\w.-]*$/.test(name) && !keepNames.has(name))
-    .map((name) => join(skills, name))
-    .filter((folder) => existsSync(folder) || linked(folder));
+  const locked = [...new Set(lockedFromRepo().map((name) => name.toLowerCase()))].filter(plainName);
+  const claudeGone = [...new Set([...listedBefore(), ...locked].map((name) => name.toLowerCase()))].filter(
+    (name) => plainName(name) && !keepNames.has(name),
+  );
+  const agentsSkills = join(homedir(), ".agents", "skills");
+  const gone = [
+    ...claudeGone.map((name) => ({ root: skills, folder: join(skills, name) })),
+    ...locked.map((name) => ({ root: agentsSkills, folder: join(agentsSkills, name) })),
+  ].filter(({ folder }) => existsSync(folder) || isLink(folder));
   // An installed trial that has left the repo would still reach every session.
   const installedTrials = join(homedir(), ".claude", "trials");
   const endedTrials = (existsSync(installedTrials) ? readdirSync(installedTrials) : [])
@@ -259,7 +310,7 @@ async function main(): Promise<number> {
   if (!apply) {
     for (const [path] of targets)
       console.log(`${stale.some(([p]) => p === path) ? "would replace" : "matches"}: ${path}`);
-    for (const folder of gone) console.log(`would remove (no longer in the repo): ${folder}`);
+    for (const { folder } of gone) console.log(`would remove (no longer in the repo): ${folder}`);
     for (const file of endedTrials) console.log(`would remove (its trial has left the repo): ${file}`);
     if (stale.length || gone.length || endedTrials.length) console.log("Run with --apply to install.");
     return stale.length || gone.length || endedTrials.length || other.failed.length ? 1 : 0;
@@ -268,10 +319,10 @@ async function main(): Promise<number> {
     rmSync(file);
     console.log(`removed ${file}, whose trial has left the repo`);
   }
-  for (const folder of gone) {
-    if (!linked(folder)) {
+  for (const { root, folder } of gone) {
+    if (!isLink(folder)) {
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-      const backup = join(homedir(), ".claude", "skills-replaced", `${relative(skills, folder)}.${stamp}`);
+      const backup = join(dirname(root), "skills-replaced", `${relative(root, folder)}.${stamp}`);
       cpSync(folder, backup, { recursive: true });
       console.log(`kept ${backup}`);
     }

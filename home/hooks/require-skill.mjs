@@ -30,6 +30,7 @@ const installed = [
   ".claude/agents.md",
   ".claude/claude.md",
   ".codex/agents.md",
+  ".gemini/agents.md",
 ].some((p) => file.toLowerCase().startsWith(`${home}/${p}`));
 
 // A command at the start of a line or after a separator, in any spelling (git, git.exe, flags before the subcommand).
