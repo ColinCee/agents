@@ -2,7 +2,7 @@
 status: testing
 measures: problems-logged
 started: 2026-11-30
-name: a merge logs no problem it met
+name: a merge never opens the problems file
 ---
 ## Off
 Fix what slowed or misled you, now if small, else as its own task.
