@@ -6,4 +6,4 @@ started: 2026-11-30
 ## Off
 
 ## On
-Long runs save each result as it lands, so they can be stopped and read at any time.
+Any lengthy task writes each result and its progress to disk immediately, so it can be read or stopped anytime.
