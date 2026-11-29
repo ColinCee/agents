@@ -3,7 +3,7 @@
 // loaded shipping-prs every time. It also refuses a merge, or a push to main, whose checks have not passed: GitHub's
 // free plan cannot require checks on a private repository, so this is the required check.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
@@ -219,7 +219,6 @@ function needs(skill, why) {
 }
 
 const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_command";
-const isCreate = tool === "Write" || tool === "write_file" || tool === "write_to_file";
 
 if (isShell) {
   // Quoted text is data (a commit message, a search pattern like "| git commit"), never a command to check.
@@ -266,10 +265,5 @@ if (isShell) {
   );
 else if (isDoc && isRule) needs("recording-learnings", "changing agent rules, a skill or a decision record");
 else if (isDoc && /\.md$/i.test(file)) needs("updating-docs", "writing or changing a document");
-else if (isDoc) {
-  // A new code file is the first moment something gets built, and the cheapest one to find that a tool already does it.
-  if (isCreate && !existsSync(file))
-    needs("searching-before-building", "creating a code file (search for a tool that already does its job first)");
-  needs("writing-comments", "writing or changing code (its comments follow it)");
-}
+else if (isDoc) needs("writing-comments", "writing or changing code (its comments follow it)");
 allow();
