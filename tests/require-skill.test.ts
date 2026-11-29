@@ -106,6 +106,7 @@ describe("require-skill hook", () => {
     expect(run("Write", { file_path: home(".gemini/AGENTS.md") }, loaded)).toBe(2);
     expect(run("Edit", { file_path: home(".claude/hooks/require-skill.mjs") })).toBe(2);
     expect(run("Edit", { file_path: home(".claude/projects/p/memory/m.md") })).toBe(0);
+    expect(run("Edit", { file_path: "/srv/me/.claude/problems.md" })).toBe(0);
     expect(run("Edit", { file_path: "D:\\repo\\.claude\\skills\\writing-posts\\SKILL.md" }, loaded)).toBe(0);
   });
 
