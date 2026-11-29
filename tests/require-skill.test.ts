@@ -235,15 +235,11 @@ describe("require-skill hook", () => {
     expect(run("PowerShell", { command: 'hyperfine "npm test"' }, loaded)).toBe(0);
   });
 
-  it("needs searching-before-building before writing a new code file, not before changing one", () => {
+  it("needs only writing-comments before writing a new code file", () => {
     // In the repo, not the temp folder: the hook leaves scratch files alone.
     const fresh = resolve(__dirname, "no-such-check.ts");
-    expect(refusal("Write", { file_path: fresh })).toMatch(/Load the searching-before-building skill/);
-    expect(run("Write", { file_path: fresh }, loading("searching-before-building", "writing-comments"))).toBe(0);
-    expect(run("Write", { file_path: resolve(__dirname, "require-skill.test.ts") }, loading("writing-comments"))).toBe(
-      0,
-    );
-    expect(run("Edit", { file_path: fresh }, loading("writing-comments"))).toBe(0);
+    expect(refusal("Write", { file_path: fresh })).toMatch(/Load the writing-comments skill/);
+    expect(run("Write", { file_path: fresh }, loading("writing-comments"))).toBe(0);
   });
 
   it("routes each edit to the one skill it needs: a doc, code, or agent rules", () => {
@@ -319,14 +315,8 @@ describe("require-skill hook", () => {
       decision: "allow",
     });
     expect(agy("multi_replace_file_content", { TargetFile: "D:\\repo\\src\\a.ts" }).decision).toBe("deny");
-    const created = agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["writing-comments"]);
-    expect(created.decision).toBe("deny");
-    expect(created.reason).toContain("searching-before-building");
-    expect(
-      agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["searching-before-building", "writing-comments"]),
-    ).toEqual({
-      decision: "allow",
-    });
+    expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" }).decision).toBe("deny");
+    expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["writing-comments"])).toEqual({ decision: "allow" });
     // Antigravity artifacts and scratch files under brain/ do not require project skills.
     expect(agy("write_file", { Path: "D:\\profile\\.gemini\\antigravity\\brain\\id1\\scratch\\pr.md" })).toEqual({
       decision: "allow",
