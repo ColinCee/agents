@@ -36,3 +36,4 @@ From real corrections:
 - A pull request was built and reviewed on an estimated 0.3 s saving; measured, it saved 0.01 s.
 - A review proposed skipping checks for the pull requests with no Python. Most were bots', already on a shortcut, or changed files the tests read: 4 of the user's last 96 could skip, about 5 s on 4% of runs.
 - A timing run in WSL used a virtual environment that pointed back at the Windows one, so it measured the wrong setup.
+- A profile taken beside 58 other busy processes gave one step 9 s of a test's 15; idle, the whole test took 9 s, and the rewrite the profile prompted saved 1% of the check. Profile with nothing else running, as the baseline is.
