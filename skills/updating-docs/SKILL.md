@@ -22,7 +22,7 @@ A project's whole set, by default:
 
 Anything else needs a reason the pull request states.
 
-Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone, when a code comment names a doc or record that is gone, and when the docs' total words pass a cap, set at today's count, that only goes down. lychee (`--offline --include-fragments`) covers links and anchors only, and no maintained tool checks the rest, so write that part.
+Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone and when a code comment names a doc or record that is gone. No word cap: one made agents trim only what they touched and move words where it did not count. A pass that trims every doc at once runs only when the user asks. lychee (`--offline --include-fragments`) covers links and anchors only, and no maintained tool checks the rest, so write that part.
 
 - Still being discussed, or a to-do list: the issue, pull request or conversation holds it.
 - One-time steps (a migration, a switch-over): a checklist in the pull request's description.

@@ -8,7 +8,6 @@ import { describe, expect, test } from "vitest";
 // remark-validate-links does only that part too, and no tool checks the rest.
 
 // Set at today's count; lower it when docs/ shrinks, never raise it.
-const DOCS_WORD_CAP = 4_989;
 
 type Repo = { files: Map<string, string>; tracked: Set<string>; tasks: Set<string> };
 
@@ -102,13 +101,6 @@ function problems(repo: Repo): string[] {
   ];
 }
 
-function docsWords(repo: Repo): number {
-  let words = 0;
-  for (const [path, text] of repo.files)
-    if (path.startsWith("docs/") && path.endsWith(".md")) words += text.split(/\s+/).filter(Boolean).length;
-  return words;
-}
-
 function thisRepo(): Repo {
   const root = `${import.meta.dirname}/..`;
   // git's list, not the disk: it is case-exact on every OS and leaves out other worktrees and node_modules.
@@ -127,10 +119,6 @@ describe("this repository's docs", () => {
 
   test("name only files, headings and tasks that exist", () => {
     expect(problems(repo)).toEqual([]);
-  });
-
-  test("stay under their word cap", () => {
-    expect(docsWords(repo)).toBeLessThanOrEqual(DOCS_WORD_CAP);
   });
 });
 
@@ -179,9 +167,5 @@ describe("the check fails on", () => {
       "README.md: names ADR 0001; name a decision record by its area, docs/adr/<area>.md",
       "src/app.ts: names ADR-3; name a decision record by its area, docs/adr/<area>.md",
     ]);
-  });
-
-  test("words counted in docs/ only", () => {
-    expect(docsWords(repo({ "docs/a.md": "one two\r\nthree", "README.md": "not counted" }))).toBe(3);
   });
 });

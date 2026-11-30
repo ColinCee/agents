@@ -1,19 +1,15 @@
-// CI step on a pull request. A change that adds words to the every-turn rules or the skills must say why in its
-// description, so rules do not grow one fix at a time. A new or reworded line in the author's own rules must go on
+// CI step on a pull request. A new or reworded line in the author's own rules must go on
 // trial, so its effect is measured rather than guessed (docs/keep-going.md).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Trials count too, so a rule cannot leave the count by moving into one.
+// The author's rules and the skills, trials included.
 const RULES = /^(home\/(trials\/)?[^/]+\.md|skills\/[^/]+\/SKILL\.md)$/;
 const HOME = /^home\/[^/]+\.md$/;
 const TRIAL = /^home\/trials\/[^/]+\.md$/;
-export const REASON = "Why it grows:";
 export const NOT_ON_TRIAL = "Not on trial:";
-
-export const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 const hasLine = (body: string, start: string) =>
   body.split(/\r?\n/).some((line) =>
@@ -22,13 +18,6 @@ const hasLine = (body: string, start: string) =>
       .replace(/^[-*]\s+/, "")
       .startsWith(start),
   );
-
-/** The failure message, or nothing when the size held or the description gives the reason. */
-export function decide(before: number, after: number, body: string): string | undefined {
-  if (after <= before) return undefined;
-  if (hasLine(body, REASON)) return undefined;
-  return `Rules and skills grew by ${after - before} words (${before} to ${after}). Reword, merge or move a line out, or add a line to the pull request description starting "${REASON}" saying why it could not stay the same size.`;
-}
 
 export type Files = Record<string, string>;
 
@@ -103,7 +92,6 @@ function files(ref: string): Files {
   );
 }
 
-const ruleWords = (all: Files) => Object.values(all).reduce((sum, text) => sum + words(text), 0);
 const home = (all: Files): Files =>
   Object.fromEntries(Object.entries(all).filter(([path]) => path.startsWith("home/")));
 
@@ -115,12 +103,9 @@ function main(): number {
   // event's base.sha can lag behind.
   const before = files("HEAD^1");
   const after = files("HEAD");
-  const failures = [
-    decide(ruleWords(before), ruleWords(after), pr.body ?? ""),
-    untried(home(before), home(after), pr.body ?? ""),
-  ].filter(Boolean);
-  for (const failure of failures) console.error(failure);
-  return failures.length > 0 ? 1 : 0;
+  const failure = untried(home(before), home(after), pr.body ?? "");
+  if (failure) console.error(failure);
+  return failure ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
