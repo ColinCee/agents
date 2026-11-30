@@ -22,7 +22,7 @@ A project's whole set, by default:
 
 Anything else needs a reason the pull request states.
 
-Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone, when a code comment names a doc or record that is gone, and when the docs' total words pass a cap, set at today's count, that only goes down. lychee (`--offline --include-fragments`) covers links and anchors only, and no maintained tool checks the rest, so write that part.
+Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone and when a code comment names a doc or record that is gone. No word cap: one made agents trim only what they touched and move words where it did not count. A pass that trims every doc at once runs only when the user asks. lychee (`--offline --include-fragments`) covers links and anchors only, and no maintained tool checks the rest, so write that part.
 
 - Still being discussed, or a to-do list: the issue, pull request or conversation holds it.
 - One-time steps (a migration, a switch-over): a checklist in the pull request's description.
@@ -66,7 +66,7 @@ Then one line on what was left as it is and why.
 
 From real corrections:
 
-- One game's docs reached 17,000 words, a design doc restating code and data numbers and records full of history; cut to 6,000 under a docs test and cap.
+- One game's docs reached 17,000 words, a design doc restating code and data numbers and records full of history; cut to 6,000 in one pass.
 - A design doc grew to ten sections of tables and read as a wall. The user wanted the picture and five lines first, with the detail one click away.
 - A README was rewritten twice because the content was right but the order was not: an introduction first, the main table halfway down, a heading naming a tool nobody had explained. Put the most-used table first and say what each thing is where it appears.
 - An architecture diagram in mermaid grew to twenty boxes and crossing arrows; the user called it a mess. Redrawn by hand in three layers with nine arrows, it read at a glance.
