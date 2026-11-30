@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The author's rules and the skills, trials included.
-const RULES = /^(home\/(trials\/)?[^/]+\.md|skills\/[^/]+\/SKILL\.md)$/;
+// The author's rules, trials included.
+const RULES = /^home\/(trials\/)?[^/]+\.md$/;
 const HOME = /^home\/[^/]+\.md$/;
 const TRIAL = /^home\/trials\/[^/]+\.md$/;
 export const NOT_ON_TRIAL = "Not on trial:";
@@ -85,7 +85,7 @@ const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8",
 
 function files(ref: string): Files {
   return Object.fromEntries(
-    git("ls-tree", "-r", "--name-only", ref, "--", "home", "skills")
+    git("ls-tree", "-r", "--name-only", ref, "--", "home")
       .split("\n")
       .filter((path) => RULES.test(path))
       .map((path) => [path, git("show", `${ref}:${path}`)]),

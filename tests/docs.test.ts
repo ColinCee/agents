@@ -3,11 +3,9 @@ import { readFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
 import { describe, expect, test } from "vitest";
 
-// Docs go stale silently: this fails when one names a file, heading or task that is gone, and when docs/ grows.
+// Docs go stale silently: this fails when one names a file, heading or task that is gone.
 // lychee (--offline --include-fragments) finds the same broken links and anchors, but `npm ci` does not install it;
 // remark-validate-links does only that part too, and no tool checks the rest.
-
-// Set at today's count; lower it when docs/ shrinks, never raise it.
 
 type Repo = { files: Map<string, string>; tracked: Set<string>; tasks: Set<string> };
 

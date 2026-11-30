@@ -66,7 +66,7 @@ Then one line on what was left as it is and why.
 
 From real corrections:
 
-- One game's docs reached 17,000 words, a design doc restating code and data numbers and records full of history; cut to 6,000 under a docs test and cap.
+- One game's docs reached 17,000 words, a design doc restating code and data numbers and records full of history; cut to 6,000 in one pass.
 - A design doc grew to ten sections of tables and read as a wall. The user wanted the picture and five lines first, with the detail one click away.
 - A README was rewritten twice because the content was right but the order was not: an introduction first, the main table halfway down, a heading naming a tool nobody had explained. Put the most-used table first and say what each thing is where it appears.
 - An architecture diagram in mermaid grew to twenty boxes and crossing arrows; the user called it a mess. Redrawn by hand in three layers with nine arrows, it read at a glance.
