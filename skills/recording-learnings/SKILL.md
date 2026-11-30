@@ -13,7 +13,7 @@ What an agent learns goes in git, where every machine gets it, never in Claude C
 | A rule for every project | The user's own instructions, in the repository they are installed from |
 | A rule for one project, or a trap in a skill | Its `AGENTS.md` or that skill (see Agent rules) |
 | A comparison that was run, and what lost | A decision record (see Decision records) |
-| Why one piece of code is the way it is | A comment there, pointing to the overview section it serves (`writing-comments`) |
+| Why one piece of code is the way it is, when the code cannot show it | A comment there, pointing to the overview section it serves (`writing-comments`) |
 | A private fact about the user or their machines | Their private notes, never a public repository |
 | Findings to keep, a dropped idea | The project's document for it, made under `docs/` if there is none |
 | Status, open questions, next steps | The issue or pull request (`updating-docs`) |
