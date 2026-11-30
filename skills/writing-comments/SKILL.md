@@ -1,6 +1,6 @@
 ---
 name: writing-comments
-description: Keeps code comments few and true, saying only why and never what the code does or its history. Use when writing or changing code or its comments.
+description: Keeps code free of comments but a why the code cannot show, never what it does or its history. Use when writing or changing code or its comments.
 license: MIT
 ---
 
