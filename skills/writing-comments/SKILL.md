@@ -4,7 +4,7 @@ description: Keeps code comments few and true, saying only why and never what th
 license: MIT
 ---
 
-Every comment is a promise that has to be kept true: make each one true, and add one only when there is no way around it.
+Prefer no comments: code says what it does. Write one only for a why the code cannot show, that a later reader needs.
 
 Comments never say what code does, only why, and only where the why is not plain. Folder structure, surrounding code, entry points, names and abstractions make most comments unnecessary.
 

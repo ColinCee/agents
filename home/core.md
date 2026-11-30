@@ -19,7 +19,7 @@ Every turn reads this, unattended agents included; a project's `AGENTS.md` wins 
 - Never ask for, print, commit or unlock a secret; he enters it where the project lists secrets.
 - Private records go in the `notes` repository.
 - Build only what is needed, one way per job; merge any second way you find.
-- Write few, short comments and short docs; reviewers check both.
+- Write no comments but a why the code cannot show; keep docs short. Reviewers check both.
 - A practice ships with a CI check over every instance.
 - Logic is typed and tested; a shell script only calls one program.
 - New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md`, no `CLAUDE.md`.
