@@ -6,7 +6,7 @@ One line per settled result about the author's agent rules, newest first, each l
 |---|---|---|
 | Nov 2026 | Commits held until the author approves a look: commits before his OK fell from 54% to 9% of chances (change -82%, -91% to -71%); works, settled | [Rule trials](keep-going.md) |
 | Nov 2026 | A hook telling an agent its last closing reply ran over 150 words: such replies fell from 69% to 51% (change -25%, -37% to -14%); works, settled | [Rule trials](keep-going.md) |
-| Nov 2026 | Off-task fixes sent to a new top-level session: done in the session 45% before, 25% after (8 tasks), too rare to judge, kept; but started sessions stayed linked in 92%, then 100%, so leaving them at top level needs a hook | [Rule trials](keep-going.md) |
+| Nov 2026 | Off-task fixes sent to a new session: done in the session 45% before, 25% after (8 tasks), too rare to judge; no big effect, kept. Leaving it at top level was cut unjudged, the shorter line on trial: the app links every session an agent starts, and the count had mixed in cards that start nothing | [Rule trials](keep-going.md) |
 | Nov 2026 | Using the fewest model calls: answers past 15 calls went from 33% to 27% (change -18%, -42% to +5%); no big effect, cut | [Rule trials](keep-going.md) |
 | Nov 2026 | The skill hook on Godot code: edits without the comments skill fell from 73% to 14% (138 tasks before, 14 after; change -81%, -100% to -65%); works | [Rule trials](keep-going.md) |
 | Nov 2026 | Closing or restarting windows and processes unasked: hand-overs went from 19% to 33% (3 tasks after); too rare to judge; no big effect, kept, no longer tracked | [Rule trials](keep-going.md) |
