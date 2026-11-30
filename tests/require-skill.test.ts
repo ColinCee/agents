@@ -38,7 +38,8 @@ const loaded = loading(...ALL);
 
 // A stand-in for gh: `pr checks` exits as CHECKS says ("pass" 0, "fail" 1 with a failing line, "none": no checks),
 // `pr list` prints the pull request PR names (empty: none). With GRAPHQL=refused, `pr checks` fails as in Claude Code's
-// cloud sessions and `api` answers over REST, its check runs given by RUNS as name/status/conclusion rows.
+// cloud sessions and `api` answers over REST, its check runs given by RUNS and commit statuses by STATUSES, both as
+// name/status/conclusion rows as the hook's --jq prints them.
 const fakeGh = join(dir, "gh.mjs");
 writeFileSync(
   fakeGh,
@@ -46,11 +47,11 @@ writeFileSync(
 if (process.env.GRAPHQL === "refused" && a === "pr" && b === "checks") {
   console.error("HTTP 403: GitHub GraphQL is not available in this environment"); process.exit(1);
 }
-if (a === "api" && /\\/pulls\\/\\d+$/.test(b)) { console.log("abc123"); process.exit(0); }
-if (a === "api" && b.includes("/commits/abc123/check-runs")) {
-  console.log((process.env.RUNS ?? "").split(";").filter(Boolean).map((r) => r.split(",").join("\\t")).join("\\n"));
-  process.exit(0);
-}
+const path = process.argv.slice(3).find((w) => w.startsWith("repos/")) ?? "";
+const rows = (list) => console.log((list ?? "").split(";").filter(Boolean).map((r) => r.split(",").join("\\t")).join("\\n"));
+if (a === "api" && /\\/pulls\\/\\d+$/.test(path)) { console.log("abc123"); process.exit(0); }
+if (a === "api" && path.startsWith("repos/o/r/commits/abc123/check-runs")) { rows(process.env.RUNS); process.exit(0); }
+if (a === "api" && path.startsWith("repos/o/r/commits/abc123/status")) { rows(process.env.STATUSES); process.exit(0); }
 if (a === "pr" && b === "checks") {
   // IN names the folder gh must run in: elsewhere it finds no pull request, as real gh does.
   if (process.env.IN && process.cwd().replaceAll("\\\\", "/").toLowerCase() !== process.env.IN.toLowerCase()) {
@@ -171,7 +172,8 @@ describe("require-skill hook", () => {
   });
 
   it("reads the checks over REST when GraphQL is refused, as cloud sessions could merge nothing on 30 Nov", () => {
-    const merge = (command: string, RUNS: string) => run("Bash", { command }, loaded, { GRAPHQL: "refused", RUNS });
+    const merge = (command: string, RUNS: string, STATUSES = "") =>
+      run("Bash", { command }, loaded, { GRAPHQL: "refused", RUNS, STATUSES });
     const green = "check (GitHub),completed,success;check (homelab),completed,skipped";
     expect(merge("gh api -X PUT repos/o/r/pulls/1544/merge", green)).toBe(0);
     expect(merge("gh pr merge 1544 --squash -R o/r", green)).toBe(0);
@@ -182,6 +184,12 @@ describe("require-skill hook", () => {
     expect(merge("gh pr merge 1544 -R o/r", "a,in_progress,")).toBe(2);
     expect(merge("gh pr merge 1544 -R o/r --auto", "a,in_progress,")).toBe(0);
     expect(merge("gh pr merge 1544 -R o/r --auto", "a,completed,cancelled")).toBe(2);
+    // Commit statuses, such as Renovate's release-age gate, count too.
+    expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,queued,failure")).toBe(2);
+    expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,completed,failure")).toBe(2);
+    expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,completed,success")).toBe(0);
+    // A branch has no number to ask REST about, so the refusal stands.
+    expect(merge("gh pr merge my-branch -R o/r", green)).toBe(2);
   });
 
   it("asks gh in the folder the command moves to, as merges after cd were refused on 8 and 9 Nov", () => {

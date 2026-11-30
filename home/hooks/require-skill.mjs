@@ -105,19 +105,25 @@ function gh(args, cwd) {
   return { status: done.status, out: `${done.stdout ?? ""}${done.stderr ?? ""}` };
 }
 
-// Claude Code's cloud sessions refuse GitHub's GraphQL, which `gh pr checks` uses: read the head commit's check runs
-// over REST instead, answering as `gh pr checks` would (exit 0 passed, 8 pending, 1 failed; a tab-separated row each).
-// Without a pull request number there is nothing to ask REST, so gh's own refusal stands.
+// Claude Code's cloud sessions refuse GitHub's GraphQL, which `gh pr checks` uses, so read the same check runs and
+// commit statuses (Renovate's release-age gate is one) over REST. Without a pull request number there is nothing to ask
+// REST, so gh's own refusal stands.
 function restChecks(selector, repo, cwd) {
   const url = String(selector[0] ?? "").match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/);
   const [slug, number] = url ? [url[1], url[2]] : [repo ?? "{owner}/{repo}", selector[0]];
   if (!/^\d+$/.test(number ?? "")) return null;
   const head = gh(["api", `repos/${slug}/pulls/${number}`, "--jq", ".head.sha"], cwd);
   if (head.status !== 0) return null;
-  const jq = '.check_runs[] | [.name, .status, .conclusion // ""] | @tsv';
-  const runs = gh(["api", `repos/${slug}/commits/${head.out.trim()}/check-runs?per_page=100`, "--jq", jq], cwd);
-  if (runs.status !== 0) return null;
-  const rows = runs.out
+  const commit = `repos/${slug}/commits/${head.out.trim()}`;
+  const runs = gh(
+    ["api", "--paginate", `${commit}/check-runs?per_page=100`, "--jq", '.check_runs[] | [.name, .status, .conclusion // ""] | @tsv'],
+    cwd,
+  );
+  const statusJq =
+    '.statuses[] | [.context, (if .state == "pending" then "queued" else "completed" end), (if .state == "success" then "success" else "failure" end)] | @tsv';
+  const statuses = gh(["api", "--paginate", `${commit}/status?per_page=100`, "--jq", statusJq], cwd);
+  if (runs.status !== 0 || statuses.status !== 0) return null;
+  const rows = `${runs.out}\n${statuses.out}`
     .split("\n")
     .filter(Boolean)
     .map((line) => {
