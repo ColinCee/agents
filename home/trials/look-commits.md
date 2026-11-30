@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: look-commits
 started: 2026-11-27
 ---

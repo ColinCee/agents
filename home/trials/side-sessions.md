@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: side-sessions, detached
 started: 2026-11-27
 ---
