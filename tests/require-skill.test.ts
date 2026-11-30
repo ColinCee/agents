@@ -37,11 +37,20 @@ const ALL = ["shipping-prs", "comparing-options", "updating-docs", "writing-comm
 const loaded = loading(...ALL);
 
 // A stand-in for gh: `pr checks` exits as CHECKS says ("pass" 0, "fail" 1 with a failing line, "none": no checks),
-// `pr list` prints the pull request PR names (empty: none).
+// `pr list` prints the pull request PR names (empty: none). With GRAPHQL=refused, `pr checks` fails as in Claude Code's
+// cloud sessions and `api` answers over REST, its check runs given by RUNS as name/status/conclusion rows.
 const fakeGh = join(dir, "gh.mjs");
 writeFileSync(
   fakeGh,
   `const [a, b] = process.argv.slice(2);
+if (process.env.GRAPHQL === "refused" && a === "pr" && b === "checks") {
+  console.error("HTTP 403: GitHub GraphQL is not available in this environment"); process.exit(1);
+}
+if (a === "api" && /\\/pulls\\/\\d+$/.test(b)) { console.log("abc123"); process.exit(0); }
+if (a === "api" && b.includes("/commits/abc123/check-runs")) {
+  console.log((process.env.RUNS ?? "").split(";").filter(Boolean).map((r) => r.split(",").join("\\t")).join("\\n"));
+  process.exit(0);
+}
 if (a === "pr" && b === "checks") {
   // IN names the folder gh must run in: elsewhere it finds no pull request, as real gh does.
   if (process.env.IN && process.cwd().replaceAll("\\\\", "/").toLowerCase() !== process.env.IN.toLowerCase()) {
@@ -159,6 +168,20 @@ describe("require-skill hook", () => {
     // gh that cannot answer merges nothing.
     expect(merge("gh pr merge 664", { CHECKS: "broken" })).toBe(2);
     expect(merge('gh api graphql -f query="mutation{mergePullRequest(input:{})}"', { CHECKS: "pass" })).toBe(2);
+  });
+
+  it("reads the checks over REST when GraphQL is refused, as cloud sessions could merge nothing on 30 Nov", () => {
+    const merge = (command: string, RUNS: string) => run("Bash", { command }, loaded, { GRAPHQL: "refused", RUNS });
+    const green = "check (GitHub),completed,success;check (homelab),completed,skipped";
+    expect(merge("gh api -X PUT repos/o/r/pulls/1544/merge", green)).toBe(0);
+    expect(merge("gh pr merge 1544 --squash -R o/r", green)).toBe(0);
+    expect(merge("gh pr merge https://github.com/o/r/pull/1544", green)).toBe(0);
+    expect(merge("gh pr merge 1544 -R o/r", "a,completed,neutral")).toBe(0);
+    expect(merge("gh pr merge 1544 -R o/r", "")).toBe(0);
+    expect(merge("gh pr merge 1544 -R o/r", "a,completed,success;b,completed,timed_out")).toBe(2);
+    expect(merge("gh pr merge 1544 -R o/r", "a,in_progress,")).toBe(2);
+    expect(merge("gh pr merge 1544 -R o/r --auto", "a,in_progress,")).toBe(0);
+    expect(merge("gh pr merge 1544 -R o/r --auto", "a,completed,cancelled")).toBe(2);
   });
 
   it("asks gh in the folder the command moves to, as merges after cd were refused on 8 and 9 Nov", () => {

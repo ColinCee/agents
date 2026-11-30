@@ -105,10 +105,35 @@ function gh(args, cwd) {
   return { status: done.status, out: `${done.stdout ?? ""}${done.stderr ?? ""}` };
 }
 
+// Claude Code's cloud sessions refuse GitHub's GraphQL, which `gh pr checks` uses: read the head commit's check runs
+// over REST instead, answering as `gh pr checks` would (exit 0 passed, 8 pending, 1 failed; a tab-separated row each).
+// Without a pull request number there is nothing to ask REST, so gh's own refusal stands.
+function restChecks(selector, repo, cwd) {
+  const url = String(selector[0] ?? "").match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/);
+  const [slug, number] = url ? [url[1], url[2]] : [repo ?? "{owner}/{repo}", selector[0]];
+  if (!/^\d+$/.test(number ?? "")) return null;
+  const head = gh(["api", `repos/${slug}/pulls/${number}`, "--jq", ".head.sha"], cwd);
+  if (head.status !== 0) return null;
+  const jq = '.check_runs[] | [.name, .status, .conclusion // ""] | @tsv';
+  const runs = gh(["api", `repos/${slug}/commits/${head.out.trim()}/check-runs?per_page=100`, "--jq", jq], cwd);
+  if (runs.status !== 0) return null;
+  const rows = runs.out
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [name, status, conclusion] = line.split("\t");
+      if (status !== "completed") return `${name}\tpending`;
+      return ["success", "skipped", "neutral"].includes(conclusion) ? `${name}\tpass` : `${name}\tfail`;
+    });
+  const status = rows.some((r) => r.endsWith("\tfail")) ? 1 : rows.some((r) => r.endsWith("\tpending")) ? 8 : 0;
+  return { status, out: rows.join("\n") };
+}
+
 // The pull request's checks must all have passed (or, with --auto, none failed: GitHub merges once they pass); a
 // repository with no checks at all has nothing to wait for. When gh cannot say, nothing merges.
 function green(selector, repo, auto, cwd) {
-  const checks = gh(["pr", "checks", ...selector, ...(repo ? ["--repo", repo] : [])], cwd);
+  let checks = gh(["pr", "checks", ...selector, ...(repo ? ["--repo", repo] : [])], cwd);
+  if (/GraphQL is not available/i.test(checks.out)) checks = restChecks(selector, repo, cwd) ?? checks;
   if (checks.status === 0 || /no checks reported/i.test(checks.out)) return;
   const rows = checks.out.split("\n").filter((l) => /\t(fail|pending|cancel|skipping)/i.test(l));
   if (checks.status === null || (!rows.length && checks.status !== 8))
