@@ -268,8 +268,8 @@ describe("require-skill hook", () => {
   });
 
   it("needs only writing-comments before writing a new code file", () => {
-    // In the repo, not the temp folder: the hook leaves scratch files alone.
-    const fresh = resolve(__dirname, "no-such-check.ts");
+    // Outside the temp folder, wherever this checkout sits: the hook leaves scratch files alone.
+    const fresh = resolve("/", "no-such-repo", "no-such-check.ts");
     expect(refusal("Write", { file_path: fresh })).toMatch(/Load the writing-comments skill/);
     expect(run("Write", { file_path: fresh }, loading("writing-comments"))).toBe(0);
   });
