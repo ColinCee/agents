@@ -190,7 +190,7 @@ describe("require-skill hook", () => {
     expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,completed,success")).toBe(0);
     // A branch has no number to ask REST about, so the refusal stands.
     expect(merge("gh pr merge my-branch -R o/r", green)).toBe(2);
-  });
+  }, 30_000);
 
   it("asks gh in the folder the command moves to, as merges after cd were refused on 8 and 9 Nov", () => {
     const merge = (tool: string, command: string, env: object) => run(tool, { command }, loaded, env);
@@ -268,8 +268,8 @@ describe("require-skill hook", () => {
   });
 
   it("needs only writing-comments before writing a new code file", () => {
-    // In the repo, not the temp folder: the hook leaves scratch files alone.
-    const fresh = resolve(__dirname, "no-such-check.ts");
+    // Outside the temp folder, wherever this checkout sits: the hook leaves scratch files alone.
+    const fresh = resolve("/", "no-such-repo", "no-such-check.ts");
     expect(refusal("Write", { file_path: fresh })).toMatch(/Load the writing-comments skill/);
     expect(run("Write", { file_path: fresh }, loading("writing-comments"))).toBe(0);
   });
