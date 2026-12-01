@@ -4,6 +4,7 @@ One line per settled result about the author's agent rules, newest first, each l
 
 | Settled | Finding | Write-up |
 |---|---|---|
+| Dec 2026 | "Remove your worktree once its pull request merges or closes, with `git worktree remove`, never `--force`": worktrees agents added and left fell 78% (53% to 12%), but a session cannot remove the worktree the app opened it in, so it kept failing there; cut at the author's request | [Rule trials](keep-going.md) |
 | Nov 2026 | "Give no time estimates": replies estimating how long work takes fell from 3.3% to 1.4% of chances (change -54%, -79% to -23%), before and after; works, settled | [Rule trials](keep-going.md) |
 | Nov 2026 | Commits held until the author approves a look: commits before his OK fell from 54% to 9% of chances (change -82%, -91% to -71%); works, settled | [Rule trials](keep-going.md) |
 | Nov 2026 | A hook telling an agent its last closing reply ran over 150 words: such replies fell from 69% to 51% (change -25%, -37% to -14%); works, settled | [Rule trials](keep-going.md) |
