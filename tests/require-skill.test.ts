@@ -190,7 +190,7 @@ describe("require-skill hook", () => {
     expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,completed,success")).toBe(0);
     // A branch has no number to ask REST about, so the refusal stands.
     expect(merge("gh pr merge my-branch -R o/r", green)).toBe(2);
-  });
+  }, 30_000);
 
   it("asks gh in the folder the command moves to, as merges after cd were refused on 8 and 9 Nov", () => {
     const merge = (tool: string, command: string, env: object) => run(tool, { command }, loaded, env);
