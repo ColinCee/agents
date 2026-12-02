@@ -245,7 +245,7 @@ test("adds the hook to settings.json, turns app memory off and keeps every other
   expect(JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8")).hooks.PreToolUse).toHaveLength(2);
 });
 
-// Windows without Developer Mode cannot make links; CI on macOS and Linux covers it.
+// Windows without Developer Mode cannot make links; CI on Linux covers it.
 test.skipIf(process.platform === "win32")("replaces a CLAUDE.md link without writing through it", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude"));
@@ -292,7 +292,7 @@ test("installs another repo's skill, and a failed or wrong download fails the ru
   expect(installOther(home, good)).toBe(0);
 });
 
-// Windows without Developer Mode cannot make links; CI on macOS and Linux covers it.
+// Windows without Developer Mode cannot make links; CI on Linux covers it.
 test.skipIf(process.platform === "win32")("replaces a linked skill folder without writing through it", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   const store = join(home, ".agents", "skills", "reaching-homelab-devices");
