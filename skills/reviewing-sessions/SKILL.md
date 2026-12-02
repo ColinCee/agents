@@ -46,12 +46,12 @@ m as (
          when json_type(j->'message'->'content') = 'VARCHAR' then j->'message'->>'content'
          else array_to_string(json_extract_string(j, '$.message.content[*].text'), chr(10)) end body
   from e where j->>'sessionId' like '<id>%' and j->>'type' in ('user', 'assistant', 'attachment') and not coalesce((j->>'isMeta')::bool or (j->>'isCompactSummary')::bool, false))
-select ts, kind, origin, b from (select *, trim(regexp_replace(body, '(?s)<system-reminder>.*?</system-reminder>', '', 'g')) b from m) where b <> '' order by ts
+select ts, kind, origin, b from (select *, if(kind = 'assistant', body, regexp_replace(regexp_replace(body, '(?s)<system-reminder>.*?</system-reminder>', '', 'g'), '^\s+|\s+$', '', 'g')) b from m) where b <> '' order by ts
 ```
 
 Where things are:
 - A `user` entry holding a `tool_result` is tool output; `isMeta` is a harness note, `isSidechain` a subagent's, `isCompactSummary` a compaction summary, even with `turnOrigin = 'human'`.
-- The user typing is `turnOrigin = 'human'`, or a message typed while the agent worked: an `attachment` with `attachment.type = 'queued_command'` and `commandMode = 'prompt'` whose text does not start with `<` once the app's `<system-reminder>` blocks are cut, as the query above does; text starting with `<` is another agent.
+- The user typing is `turnOrigin = 'human'`, or a message typed while the agent worked: an `attachment` with `attachment.type = 'queued_command'` and `commandMode = 'prompt'` whose text, with `<system-reminder>` blocks cut as in the query, does not start with `<`; text starting with `<` is another agent.
 - The rules the session had: `attachment.type = 'instructions'`, with `files[].path` and `.content`, repeated when a file changes; rules on trial are in `attachment.type = 'hook_additional_context'`, after a first line `Rule trials:` naming the session's groups. A loaded skill's text is the `isMeta` entry after its `Skill` call, starting `Base directory for this skill:`.
 - The desktop app's closing box is a `tool_use` whose name ends in `wrap_up`: `input.recap`, `input.ask`, and `input.actions[].message`, which a button click sends as if typed.
 - A continued session copies its parent's entries with the same `uuid`: count each `uuid` once, under the session whose file was created first.
