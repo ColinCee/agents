@@ -1,7 +1,5 @@
 # macOS CI jobs never get a runner and are cancelled at 15 minutes
 
-- Status: open
-- Kind: agents
 - Cost: 5 of 20 check runs on 2 Dec failed this way, 1 on main; each blocks a merge for 15 minutes and a rerun hit it again
 - Seen: look-switcher, 2 Dec
 

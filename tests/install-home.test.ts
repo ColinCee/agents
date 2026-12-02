@@ -40,6 +40,9 @@ test("installs the rules and a CLAUDE.md that imports them", () => {
   install(home, "--apply");
   expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(RULES);
   expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+  expect(readFileSync(join(home, ".claude", "problems.md"), "utf8")).toBe(
+    readFileSync(join(HOME, "problems.md"), "utf8"),
+  );
   install(home); // exits 0 only when everything matches
 });
 
