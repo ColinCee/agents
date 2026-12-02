@@ -31,7 +31,7 @@ With --apply, joins them into ~/.claude/AGENTS.md, ~/.codex/AGENTS.md (Codex) an
 copies every skill in skills/ to ~/.claude/skills/ (and downloads the skills kept in other repos, such as
 reaching-homelab-devices, except where CI=true; one that does not load is named and the run exits 1), points
 ~/.gemini/config/skills.json at ~/.claude/skills (keeping any other entries in that file), copies the hooks in
-home/hooks/ to ~/.claude/hooks/ with their entries in ~/.claude/settings.json (where it also turns Claude Code's auto
+home/hooks/ to ~/.claude/hooks/, home/problems.md to ~/.claude/problems.md, with their entries in ~/.claude/settings.json (where it also turns Claude Code's auto
 memory off; the rest of the file is kept) and ~/.gemini/config/hooks.json (keeping other hooks), the rule trials in
 home/trials/ to ~/.claude/trials/ (Codex and Antigravity do not run rule-groups.mjs, so they get each trial's rule in
 their AGENTS.md; an installed trial that has left the repo is removed), and writes ~/.claude/CLAUDE.md as one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and
@@ -47,6 +47,7 @@ const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..", "home");
 const SOURCES = ["core.md", "present.md", "local.md"].map((f) => join(HOME, f));
 // The hook that refuses `gh pr create` and `gh pr merge` until shipping-prs is loaded; settings.json points at it.
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
+const PROBLEMS = join(HOME, "problems.md");
 // The hook that gives each session every rule trial's wording (docs/keep-going.md), and the trials it reads.
 const GROUPS_HOOK = join(HOME, "hooks", "rule-groups.mjs");
 const TRIALS = join(HOME, "trials");
@@ -275,6 +276,7 @@ async function main(): Promise<number> {
     [join(homedir(), ".gemini", "AGENTS.md"), withTrials],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
     [join(homedir(), ".claude", "hooks", "rule-groups.mjs"), readFileSync(GROUPS_HOOK)],
+    [join(homedir(), ".claude", "problems.md"), readFileSync(PROBLEMS)],
     ...trials.map(([f, body]): [string, Buffer] => [join(homedir(), ".claude", "trials", f), body]),
     ...skillTargets(),
   ];
