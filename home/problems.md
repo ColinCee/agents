@@ -35,5 +35,5 @@ Card is left out until a card is proposed.
 
 1. A task for a note first checks it on current main, by reproducing it or measuring its cost.
 2. Not real, or too cheap to fix: its pull request deletes the note.
-3. Real: its pull request fixes it and deletes the note.
+3. Real: fix it.
 4. A pull request that fixes a problem deletes its note too, never in a later one.

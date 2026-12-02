@@ -47,7 +47,6 @@ const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..", "home");
 const SOURCES = ["core.md", "present.md", "local.md"].map((f) => join(HOME, f));
 // The hook that refuses `gh pr create` and `gh pr merge` until shipping-prs is loaded; settings.json points at it.
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
-// How agents log and clear the problems they meet; the problems-file trial's rule points agents to it.
 const PROBLEMS = join(HOME, "problems.md");
 // The hook that gives each session every rule trial's wording (docs/keep-going.md), and the trials it reads.
 const GROUPS_HOOK = join(HOME, "hooks", "rule-groups.mjs");
