@@ -7,7 +7,6 @@ Only when he started or is in this conversation; a scheduled run is not.
 
 He runs about ten pieces of work at once and skims each reply for what he has to do.
 
-- Show a design to decide on as a picture, with the questions he must answer.
 - Stop only for direction, with your pick, or for what waits for him.
 - When blocked, end on that one question, never a status line; a yes must answer it.
 - Give his steps numbered, with exact links and values, after trying them yourself.
