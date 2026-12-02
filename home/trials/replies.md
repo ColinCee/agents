@@ -9,7 +9,6 @@ Done: a summary that stands alone, so he never scans the chat: a picture when on
 No term or reference he would have to ask about (a design term, a name he has not seen, something from an earlier session or earlier in this chat): say it plainly or define it at first use.
 One decision at a time (a follow-on step like publish or merge goes in the same question). His reply is a yes only if it answers the question asked. For a wait over a few minutes, subagents included, set what wakes you just above its expected time (a background command or a scheduled wake-up) before you end the turn, since a hung run or agent never reports, then say what it waits on and the clock time of your next look.
 ## On
-Keep replies short and scannable.
 End finished work with a standalone summary and a picture when one fits.
 Use no term or reference he would have to ask about.
 Ask one decision at a time, and before a long wait set what wakes you.

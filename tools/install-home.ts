@@ -49,8 +49,6 @@ const SOURCES = ["core.md", "present.md", "local.md"].map((f) => join(HOME, f));
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
 // The hook that gives each session every rule trial's wording (docs/keep-going.md), and the trials it reads.
 const GROUPS_HOOK = join(HOME, "hooks", "rule-groups.mjs");
-// The hook that tells an agent its last reply ran long.
-const REPLY_HOOK = join(HOME, "hooks", "reply-length.mjs");
 const TRIALS = join(HOME, "trials");
 const trialNames = (): string[] => (existsSync(TRIALS) ? readdirSync(TRIALS).filter((f) => f.endsWith(".md")) : []);
 /** A trial's rule as agents with no hook get it: always on. */
@@ -141,9 +139,8 @@ function listedBefore(): string[] {
 const hookCommand = (file: string): string =>
   `node "${join(homedir(), ".claude", "hooks", file).replaceAll("\\", "/")}"`;
 
-// The hook's PreToolUse entry in ~/.claude/settings.json, so every machine runs the same checks. Only the entry whose
-// command runs require-skill.mjs is replaced or added; every other setting and hook stays as it was, but one: the
-// auto memory is turned off, since it stays on one machine and what an agent learns belongs in git (recording-learnings).
+// Managed hook entries in ~/.claude/settings.json, so every machine runs the same hooks; every other setting and hook
+// stays as it was, except auto memory is turned off, since what an agent learns belongs in git (recording-learnings).
 function settingsTarget(): [string, Buffer] {
   const path = join(homedir(), ".claude", "settings.json");
   const settings = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
@@ -154,11 +151,19 @@ function settingsTarget(): [string, Buffer] {
     const at = now.findIndex(ours);
     settings.hooks = { ...settings.hooks, [event]: at < 0 ? [...now, entry] : now.with(at, entry) };
   };
+  const unplace = (event: string, file: string) => {
+    const now: { hooks?: { command?: string }[] }[] | undefined = settings.hooks?.[event];
+    if (!Array.isArray(now)) return;
+    const kept = now.filter((e) => !e.hooks?.some((h) => h.command?.includes(file)));
+    if (kept.length === now.length) return;
+    if (kept.length) settings.hooks[event] = kept;
+    else delete settings.hooks[event];
+  };
   place("PreToolUse", "require-skill.mjs", "Bash|PowerShell|Edit|Write|MultiEdit");
   // Subagents get the same trial rules as the session that started them.
   place("SessionStart", "rule-groups.mjs");
   place("SubagentStart", "rule-groups.mjs");
-  place("UserPromptSubmit", "reply-length.mjs");
+  unplace("UserPromptSubmit", "reply-length.mjs");
   settings.autoMemoryEnabled = false;
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
   // Same settings in other formatting count as matching, so a hand-formatted file is left alone.
@@ -181,9 +186,7 @@ function geminiHooksTarget(): [string, Buffer] {
       },
     ],
   };
-  config["reply-length"] = {
-    PreInvocation: [{ type: "command", command: hookCommand("reply-length.mjs") }],
-  };
+  delete config["reply-length"];
   const want = Buffer.from(`${JSON.stringify(config, null, 2)}\n`);
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(config);
   return [path, same ? readFileSync(path) : want];
@@ -272,7 +275,6 @@ async function main(): Promise<number> {
     [join(homedir(), ".gemini", "AGENTS.md"), withTrials],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
     [join(homedir(), ".claude", "hooks", "rule-groups.mjs"), readFileSync(GROUPS_HOOK)],
-    [join(homedir(), ".claude", "hooks", "reply-length.mjs"), readFileSync(REPLY_HOOK)],
     ...trials.map(([f, body]): [string, Buffer] => [join(homedir(), ".claude", "trials", f), body]),
     ...skillTargets(),
   ];
@@ -334,23 +336,32 @@ async function main(): Promise<number> {
     ...claudeGone.map((name) => ({ root: skills, folder: join(skills, name) })),
     ...locked.map((name) => ({ root: agentsSkills, folder: join(agentsSkills, name) })),
   ].filter(({ folder }) => existsSync(folder) || isLink(folder));
-  // An installed trial that has left the repo would still reach every session.
+  // An installed trial or hook that has left the repo would still reach sessions.
   const installedTrials = join(homedir(), ".claude", "trials");
   const endedTrials = (existsSync(installedTrials) ? readdirSync(installedTrials) : [])
     .filter((f) => f.endsWith(".md") && !trials.some(([name]) => name === f))
     .map((f) => join(installedTrials, f));
+  const retiredHooks = ["reply-length.mjs"]
+    .map((f) => join(homedir(), ".claude", "hooks", f))
+    .filter((p) => existsSync(p) || isLink(p));
 
   if (!apply) {
     for (const [path] of targets)
       console.log(`${stale.some(([p]) => p === path) ? "would replace" : "matches"}: ${path}`);
     for (const { folder } of gone) console.log(`would remove (no longer in the repo): ${folder}`);
     for (const file of endedTrials) console.log(`would remove (its trial has left the repo): ${file}`);
-    if (stale.length || gone.length || endedTrials.length) console.log("Run with --apply to install.");
-    return stale.length || gone.length || endedTrials.length || other.failed.length ? 1 : 0;
+    for (const file of retiredHooks) console.log(`would remove (its hook has left the repo): ${file}`);
+    if (stale.length || gone.length || endedTrials.length || retiredHooks.length)
+      console.log("Run with --apply to install.");
+    return stale.length || gone.length || endedTrials.length || retiredHooks.length || other.failed.length ? 1 : 0;
   }
   for (const file of endedTrials) {
     rmSync(file);
     console.log(`removed ${file}, whose trial has left the repo`);
+  }
+  for (const file of retiredHooks) {
+    rmSync(file, { force: true });
+    console.log(`removed ${file}, whose hook has left the repo`);
   }
   for (const { root, folder } of gone) {
     if (!isLink(folder)) {
@@ -375,7 +386,7 @@ async function main(): Promise<number> {
     writeFileSync(path, want);
     console.log(`installed ${path}`);
   }
-  if (!stale.length && !gone.length && !endedTrials.length && !other.failed.length)
+  if (!stale.length && !gone.length && !endedTrials.length && !retiredHooks.length && !other.failed.length)
     console.log("Everything already matches.");
   return other.failed.length ? 1 : 0;
 }
