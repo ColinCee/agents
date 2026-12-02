@@ -9,7 +9,7 @@ What a page must answer comes before how it looks; the rest keeps it quiet enoug
 ## Before any screen
 
 - **Write who uses it and what it must answer.** Who reads it, on what (a phone, a link an agent sent, a desktop), and the few questions it answers at a glance. Every element answers one of them or goes. Put this in the project's own product or design doc, beside the code.
-- **For a new page or a new look, show real variants, working:** two or three directions as working pages with real data at real size, not mockups or text art.
+- **For a new page or a new look, show real variants, working:** two or three directions as working pages with real data at real size, not mockups or text art, switched by one floating switcher on the page, never by editing the URL, removed once one is picked.
 - **Before a visible change merges, the person sees it running** on its branch (the dev server or a preview), not only a screenshot.
 
 ## Look
