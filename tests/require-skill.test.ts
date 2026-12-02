@@ -357,7 +357,7 @@ describe("require-skill hook", () => {
       decision: "allow",
     });
     expect(agy("write_file", { Path: join(fakeHome, ".gemini", "AGENTS.md") }, ALL).decision).toBe("deny");
-    expect(agy("edit_file", { Path: join(fakeHome, ".claude", "hooks", "reply-length.mjs") }, ALL).decision).toBe(
+    expect(agy("edit_file", { Path: join(fakeHome, ".claude", "hooks", "rule-groups.mjs") }, ALL).decision).toBe(
       "deny",
     );
   });

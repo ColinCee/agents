@@ -186,12 +186,18 @@ test("wires Antigravity hooks into hooks.json, keeps other hooks, and exits 2 on
   const hooksJson = join(home, ".gemini", "config", "hooks.json");
   mkdirSync(join(home, ".gemini", "config"), { recursive: true });
   const custom = { PostToolUse: [{ matcher: "run_command", hooks: [{ type: "command", command: "echo hi" }] }] };
-  writeFileSync(hooksJson, JSON.stringify({ custom }));
+  writeFileSync(
+    hooksJson,
+    JSON.stringify({
+      custom,
+      "reply-length": { PreInvocation: [{ type: "command", command: "node reply-length.mjs" }] },
+    }),
+  );
   install(home, "--apply");
   const hooks = JSON.parse(readFileSync(hooksJson, "utf8"));
   expect(hooks.custom).toEqual(custom);
   expect(hooks["require-skill"].PreToolUse[0].hooks[0].command).toContain("require-skill.mjs");
-  expect(hooks["reply-length"].PreInvocation[0].command).toContain("reply-length.mjs");
+  expect(hooks["reply-length"]).toBeUndefined();
   install(home);
 
   for (const bad of ["{not json", "[]"]) {
@@ -209,17 +215,26 @@ test("wires Antigravity hooks into hooks.json, keeps other hooks, and exits 2 on
 
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
-  mkdirSync(join(home, ".claude"));
+  mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
+  const staleHook = join(home, ".claude", "hooks", "reply-length.mjs");
+  writeFileSync(staleHook, "// stale\n");
   const other = { matcher: "Read", hooks: [{ type: "command", command: "node other.mjs" }] };
+  const retired = { hooks: [{ type: "command", command: 'node "/x/.claude/hooks/reply-length.mjs"' }] };
   writeFileSync(
     join(home, ".claude", "settings.json"),
-    JSON.stringify({ autoMemoryEnabled: true, model: "x", hooks: { PreToolUse: [other], Stop: [] } }),
+    JSON.stringify({
+      autoMemoryEnabled: true,
+      model: "x",
+      hooks: { PreToolUse: [other], Stop: [], UserPromptSubmit: [retired] },
+    }),
   );
   install(home, "--apply");
   const settings = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
   expect(settings.model).toBe("x");
   expect(settings.autoMemoryEnabled).toBe(false);
   expect(settings.hooks.Stop).toEqual([]);
+  expect(settings.hooks.UserPromptSubmit).toBeUndefined();
+  expect(existsSync(staleHook)).toBe(false);
   expect(settings.hooks.PreToolUse[0]).toEqual(other);
   expect(settings.hooks.PreToolUse[1].hooks[0].command).toContain("require-skill.mjs");
   install(home); // a second install finds it already there
