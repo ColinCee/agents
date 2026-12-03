@@ -207,6 +207,7 @@ describe("require-skill hook", () => {
     // A variable in the folder, as `cd "$TEMP/..."` was read literally on 1 and 3 Dec.
     expect(merge("Bash", 'cd "$REPO/" && gh pr merge 5', { CHECKS: "pass", IN, REPO: IN })).toBe(0);
     expect(merge("PowerShell", "Set-Location $env:REPO; gh pr merge 5", { CHECKS: "pass", IN, REPO: IN })).toBe(0);
+    expect(merge("PowerShell", `Set-Location "\${env:REPO}"; gh pr merge 5`, { CHECKS: "pass", IN, REPO: IN })).toBe(0);
     // Git Bash spells D:\x as /d/x.
     if (process.platform === "win32") {
       const bash = IN.replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`);
