@@ -200,6 +200,8 @@ test("wires Antigravity hooks into hooks.json, keeps other hooks, and exits 2 on
   const hooks = JSON.parse(readFileSync(hooksJson, "utf8"));
   expect(hooks.custom).toEqual(custom);
   expect(hooks["require-skill"].PreToolUse[0].hooks[0].command).toContain("require-skill.mjs");
+  expect(hooks["compact-nudge"].PreInvocation[0].command).toContain("compact-nudge.mjs");
+  expect(existsSync(join(home, ".claude", "hooks", "compact-nudge.mjs"))).toBe(true);
   expect(hooks["reply-length"]).toBeUndefined();
   install(home);
 

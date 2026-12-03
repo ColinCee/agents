@@ -31,6 +31,7 @@ const installed = [
   ...fromRepo,
   ".claude/hooks/require-skill.mjs",
   ".claude/hooks/rule-groups.mjs",
+  ".claude/hooks/compact-nudge.mjs",
   ".claude/problems.md",
   ".claude/agents.md",
   ".claude/claude.md",
