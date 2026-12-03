@@ -50,7 +50,12 @@ test("--cloud leaves out local.md", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   install(home, "--apply", "--cloud");
   const cloud = ["core.md", "present.md"].map((f) => readFileSync(join(HOME, f), "utf8")).join("");
+  const local = readFileSync(join(HOME, "local.md"), "utf8");
+  const antigravity = readFileSync(join(HOME, "antigravity.md"), "utf8");
   expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(cloud);
+  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).not.toContain(local.trim());
+  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).not.toContain(antigravity.trim());
+  expect(readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8").startsWith(`${cloud}${antigravity}`)).toBe(true);
   install(home, "--cloud");
   // Both claude.ai environments' setup scripts still pass the old name; an unknown option would stop their sessions.
   install(home, "--unattended");

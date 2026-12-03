@@ -32,7 +32,7 @@ Other people's skills I use:
 
 ## Instructions for agents
 
-[home/core.md](home/core.md), [home/present.md](home/present.md) and [home/local.md](home/local.md): how every agent should work with me, what applies only when I am in the chat, and what applies only on my own machines. Install: `npm run install-home -- --apply`.
+[home/core.md](home/core.md), [home/present.md](home/present.md), [home/local.md](home/local.md) and [home/antigravity.md](home/antigravity.md): how every agent should work with me, what applies only when I am in the chat, what applies only on my own machines and what applies only in Antigravity. Install: `npm run install-home -- --apply`.
 
 That also installs the skills kept in my other repos beside what they describe (`reaching-homelab-devices` and `controlling-home-assistant`, in homelab; not in CI), and [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) with its entry in `~/.claude/settings.json`. The install also turns Claude Code's auto memory off in that file (what an agent learns goes in git), and its AI attribution lines in commits and pull requests. The hook refuses a step until the skill for it is loaded: `shipping-prs` before a first push or a pull request, `comparing-options` before a benchmark, and before an edit `updating-docs` (a doc), `writing-comments` (code) or `recording-learnings` (agent rules, a skill or a decision record). It also refuses a commit or pull request carrying an AI attribution line.
 

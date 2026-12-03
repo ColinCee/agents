@@ -384,5 +384,11 @@ describe("require-skill hook", () => {
     expect(agy("edit_file", { Path: join(fakeHome, ".claude", "hooks", "rule-groups.mjs") }, ALL).decision).toBe(
       "deny",
     );
+    const agyRuleEdit = agy("edit_file", { Path: "D:\\repo\\home\\antigravity.md" });
+    expect(agyRuleEdit.decision).toBe("deny");
+    expect(agyRuleEdit.reason).toContain("recording-learnings");
+    expect(agy("edit_file", { Path: "D:\\repo\\home\\antigravity.md" }, ["recording-learnings"])).toEqual({
+      decision: "allow",
+    });
   });
 });

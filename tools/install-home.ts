@@ -1,5 +1,5 @@
-// Install home/core.md, present.md and local.md as the user-level instructions of the coding agents on this machine,
-// with the hook and skills.
+// Install home/core.md, present.md, local.md and antigravity.md as the user-level instructions of the coding agents on
+// this machine, with the hooks and skills.
 import {
   copyFileSync,
   cpSync,
@@ -17,8 +17,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const HELP = `Install home/core.md, present.md and local.md (no local.md with --cloud) as every agent's user-level
-instructions. Reports only unless --apply.
+const HELP = `Install home/core.md, present.md, local.md (no local.md with --cloud) and antigravity.md (Antigravity only) as
+every agent's user-level instructions. Reports only unless --apply.
 
   npm run install-home             # what would change
   npm run install-home -- --apply  # write it
