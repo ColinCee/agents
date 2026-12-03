@@ -15,3 +15,4 @@ Only on a computer of his, not in the cloud.
 
 - Run any command you hand him in his shell first.
 - Anything left running past your turn shows a tray icon with a stop.
+- Build dev and CI tooling for Windows only; macOS is runner-only.
