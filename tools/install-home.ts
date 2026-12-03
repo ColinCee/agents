@@ -32,7 +32,7 @@ copies every skill in skills/ to ~/.claude/skills/ (and downloads the skills kep
 reaching-homelab-devices, except where CI=true; one that does not load is named and the run exits 1), points
 ~/.gemini/config/skills.json at ~/.claude/skills (keeping any other entries in that file), copies the hooks in
 home/hooks/ to ~/.claude/hooks/, home/problems.md to ~/.claude/problems.md, with their entries in ~/.claude/settings.json (where it also turns Claude Code's auto
-memory off; the rest of the file is kept) and ~/.gemini/config/hooks.json (keeping other hooks), the rule trials in
+memory and AI attribution lines off; the rest of the file is kept) and ~/.gemini/config/hooks.json (keeping other hooks), the rule trials in
 home/trials/ to ~/.claude/trials/ (Codex and Antigravity do not run rule-groups.mjs, so they get each trial's rule in
 their AGENTS.md; an installed trial that has left the repo is removed), and writes ~/.claude/CLAUDE.md as one line, @AGENTS.md: Claude Code reads only CLAUDE.md at user level, and
 the import pulls AGENTS.md in. Any file it replaces is first kept as <name>.<date-time>.bak beside it; a skill it
@@ -166,6 +166,8 @@ function settingsTarget(): [string, Buffer] {
   place("SubagentStart", "rule-groups.mjs");
   unplace("UserPromptSubmit", "reply-length.mjs");
   settings.autoMemoryEnabled = false;
+  // Empty text and no session link hide every attribution line, so no reminder asks agents for them.
+  settings.attribution = { commit: "", pr: "", sessionUrl: false };
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
   // Same settings in other formatting count as matching, so a hand-formatted file is left alone.
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(settings);

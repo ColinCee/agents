@@ -235,6 +235,7 @@ test("adds the hook to settings.json, turns app memory off and keeps every other
   const settings = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
   expect(settings.model).toBe("x");
   expect(settings.autoMemoryEnabled).toBe(false);
+  expect(settings.attribution).toEqual({ commit: "", pr: "", sessionUrl: false });
   expect(settings.hooks.Stop).toEqual([]);
   expect(settings.hooks.UserPromptSubmit).toBeUndefined();
   expect(existsSync(staleHook)).toBe(false);
