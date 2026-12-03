@@ -50,6 +50,7 @@ const HOOK = join(HOME, "hooks", "require-skill.mjs");
 const PROBLEMS = join(HOME, "problems.md");
 // The hook that gives each session every rule trial's wording (docs/keep-going.md), and the trials it reads.
 const GROUPS_HOOK = join(HOME, "hooks", "rule-groups.mjs");
+const COMPACT_HOOK = join(HOME, "hooks", "compact-nudge.mjs");
 const TRIALS = join(HOME, "trials");
 const trialNames = (): string[] => (existsSync(TRIALS) ? readdirSync(TRIALS).filter((f) => f.endsWith(".md")) : []);
 /** A trial's rule as agents with no hook get it: always on. */
@@ -189,6 +190,9 @@ function geminiHooksTarget(): [string, Buffer] {
       },
     ],
   };
+  config["compact-nudge"] = {
+    PreInvocation: [{ type: "command", command: hookCommand("compact-nudge.mjs") }],
+  };
   delete config["reply-length"];
   const want = Buffer.from(`${JSON.stringify(config, null, 2)}\n`);
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(config);
@@ -278,6 +282,7 @@ async function main(): Promise<number> {
     [join(homedir(), ".gemini", "AGENTS.md"), withTrials],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
     [join(homedir(), ".claude", "hooks", "rule-groups.mjs"), readFileSync(GROUPS_HOOK)],
+    [join(homedir(), ".claude", "hooks", "compact-nudge.mjs"), readFileSync(COMPACT_HOOK)],
     [join(homedir(), ".claude", "problems.md"), readFileSync(PROBLEMS)],
     ...trials.map(([f, body]): [string, Buffer] => [join(homedir(), ".claude", "trials", f), body]),
     ...skillTargets(),
