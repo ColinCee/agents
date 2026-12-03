@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: problems-logged
 started: 2026-11-30
 name: a merge never opens a problems file
