@@ -166,8 +166,8 @@ function settingsTarget(): [string, Buffer] {
   place("SubagentStart", "rule-groups.mjs");
   unplace("UserPromptSubmit", "reply-length.mjs");
   settings.autoMemoryEnabled = false;
-  // Empty text hides the commit trailer and the pull request line, so no reminder asks agents for them.
-  settings.attribution = { commit: "", pr: "" };
+  // Empty text and no session link hide every attribution line, so no reminder asks agents for them.
+  settings.attribution = { commit: "", pr: "", sessionUrl: false };
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
   // Same settings in other formatting count as matching, so a hand-formatted file is left alone.
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(settings);

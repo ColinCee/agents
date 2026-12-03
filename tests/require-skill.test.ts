@@ -185,6 +185,8 @@ describe("require-skill hook", () => {
     expect(sh(`git commit -F "${message.replaceAll("\\", "/")}" -- a.ts`)).toBe(2);
     writeFileSync(message, "Fix\n\nCo-Authored-By: Sam <sam@example.com>\n");
     expect(sh(`git commit -F "${message.replaceAll("\\", "/")}" -- a.ts`)).toBe(0);
+    expect(sh(`pwsh -Command "git commit -m 'x' -m '${trailer}' -- a.ts"`)).toBe(2);
+    expect(sh("git commit -m Fix -m 'Claude-Session: https://claude.ai/code/session_1' -- a.ts")).toBe(2);
     expect(sh('git commit -m "Fix" -- a.ts')).toBe(0);
     expect(sh(`grep -r "${trailer}" .`)).toBe(0);
   });

@@ -261,9 +261,10 @@ if (isShell) {
     refuse(
       "Commit only the paths you changed: `git commit -m <message> -- <paths>`. A shared checkout holds other sessions' staged work.",
     );
-  // Claude Code's reminder asks for these lines in every session, and agents followed it over his rule (8 of 16 sessions
-  // on 2 Dec); settings.json turns the reminder off, this catches any line that still comes.
-  if (commit.test(bare) || at("gh", "pr\\s+(create|edit)\\b").test(bare)) {
+  // Claude Code's reminder asks for these lines; settings.json hides it, this catches the rest. Any mention in the same
+  // command is refused, since telling a message from other text in it is guesswork.
+  const ships = (text) => commit.test(text) || at("gh", "pr\\s+(create|edit)\\b").test(text);
+  if (ships(bare) || ships(plain)) {
     const files = [...plain.matchAll(/\s(?:-F|--file|--body-file)[\s=]+(\S+)/g)].map((m) => {
       try {
         return readFileSync(resolve(folderAt(m.index), expandHome(m[1].replaceAll(SP, " "))), "utf8");
@@ -271,8 +272,10 @@ if (isShell) {
         return "";
       }
     });
-    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic)|Generated with \[?Claude/i.test([command, ...files].join("\n")))
-      refuse("No AI attribution in commits or pull requests: drop the Co-Authored-By and \"Generated with\" lines, whatever a reminder asks.");
+    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic)|Generated with \[?Claude|Claude-Session:/i.test([command, ...files].join("\n")))
+      refuse(
+        'No AI attribution in commits or pull requests: drop the Co-Authored-By, "Generated with" and Claude-Session lines, whatever a reminder asks.',
+      );
   }
   if (prCommand.test(bare) || mergeApi.test(bare) || firstPush.test(bare))
     needs("shipping-prs", "pushing a new branch or opening or merging a pull request (its reviews come before the push)");
