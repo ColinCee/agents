@@ -17,6 +17,7 @@ Every turn reads this, unattended agents included; a project's `AGENTS.md` wins 
 
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never ask for, print, commit or unlock a secret; he enters it where the project lists secrets.
+- Never suggest or turn on fast mode.
 - Private records go in the `notes` repository.
 - Build only what is needed, one way per job; merge any second way you find.
 - Write no comments but a why the code cannot show, and keep docs short.
