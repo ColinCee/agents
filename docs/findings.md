@@ -4,6 +4,8 @@ One line per settled result about the author's agent rules, newest first, each l
 
 | Settled | Finding | Write-up |
 |---|---|---|
+| Dec 2026 | "Fix what slowed or misled you if small, else log it in the repository's `problems/`": merges with no problems file fell from 96% to 29% (change -70%, -80% to -60%), before and after; works, settled | [Rule trials](keep-going.md) |
+| Dec 2026 | "Any lengthy task immediately writes each result and its progress to its temp folder": unsaved runs 60% before (7 tasks), 1 task after, too rare to judge; kept, no longer tracked | [Rule trials](keep-going.md) |
 | Dec 2026 | Hook telling an agent its last closing reply ran over 150 words: cut at the author's request in favour of keeping replies short with visuals or artifacts when they help | [Rule trials](keep-going.md) |
 | Dec 2026 | "Remove your worktree once its pull request merges or closes, with `git worktree remove`, never `--force`": worktrees agents added and left fell 78% (53% to 12%), but a session cannot remove the worktree the app opened it in, so it kept failing there; cut at the author's request | [Rule trials](keep-going.md) |
 | Nov 2026 | "Give no time estimates": replies estimating how long work takes fell from 3.3% to 1.4% of chances (change -54%, -79% to -23%), before and after; works, settled | [Rule trials](keep-going.md) |

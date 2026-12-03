@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: unsaved-runs
 started: 2026-11-30
 ---
