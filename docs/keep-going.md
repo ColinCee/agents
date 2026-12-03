@@ -26,7 +26,7 @@ Data stays in `~/.claude/keep-going/`, never in this repository: it is the user'
   A hook on trial (a script under `home/hooks/`) has a trial file with Off and On left empty, which dates the change; it acts in every task.
 
   Only the reworded sentences move out of `home/core.md`, `home/present.md` or `home/local.md` into the file, as a line of their own, so no session has both wordings and a long line is not copied twice; rules about the same behaviour share one file. [home/hooks/rule-groups.mjs](../home/hooks/rule-groups.mjs) gives every session and subagent each trial's `On` at start, and stamps its task (its worktree, else the session); Codex and Antigravity get `On` in their AGENTS.md.
-- **Verdict.** Works: `status: settled`. Worse: replace the wording with a hook or check, and delete the file. No big effect: cut the rule and date the cut in `changes`, which judges it. Each gets one [findings.md](findings.md) line, quoting the wording it judged. A settled trial is on for every task. A shortened rule stays settled; any other rewording goes on trial. Each line of On is one rule.
+- **Verdict.** Works: `status: settled`. Worse: replace the wording with a hook or check, and delete the file. No big effect: cut the rule and date the cut in `changes`, which judges it; marked rare on the overview: keep it, no longer tracked. Each gets one [findings.md](findings.md) line, quoting the wording it judged. A settled trial is on for every task. A shortened rule stays settled; any other rewording goes on trial. Each line of On is one rule.
 - **Limits.** A session working in this repository can read both wordings. A continued session outside a worktree counts as a task of its own.
 
 ## Needless stops
