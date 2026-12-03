@@ -1,5 +1,5 @@
-// Install home/core.md, present.md and local.md as the user-level instructions of the coding agents on this machine,
-// with the hook and skills.
+// Install home/core.md, present.md, local.md and antigravity.md as the user-level instructions of the coding agents on
+// this machine, with the hooks and skills.
 import {
   copyFileSync,
   cpSync,
@@ -17,8 +17,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const HELP = `Install home/core.md, present.md and local.md (no local.md with --cloud) as every agent's user-level
-instructions. Reports only unless --apply.
+const HELP = `Install home/core.md, present.md, local.md (no local.md with --cloud) and antigravity.md (Antigravity only) as
+every agent's user-level instructions. Reports only unless --apply.
 
   npm run install-home             # what would change
   npm run install-home -- --apply  # write it
@@ -27,7 +27,7 @@ instructions. Reports only unless --apply.
 
 They are the author's own instructions. Read them before installing them as yours.
 
-With --apply, joins them into ~/.claude/AGENTS.md, ~/.codex/AGENTS.md (Codex) and ~/.gemini/AGENTS.md (Antigravity),
+With --apply, joins them into ~/.claude/AGENTS.md, ~/.codex/AGENTS.md (Codex) and ~/.gemini/AGENTS.md (Antigravity, plus home/antigravity.md),
 copies every skill in skills/ to ~/.claude/skills/ (and downloads the skills kept in other repos, such as
 reaching-homelab-devices, except where CI=true; one that does not load is named and the run exits 1), points
 ~/.gemini/config/skills.json at ~/.claude/skills (keeping any other entries in that file), copies the hooks in
@@ -45,6 +45,7 @@ Exit codes: 0 everything matches or was installed, 1 something differs (report o
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..", "home");
 // core.md holds for every agent; present.md only with the author in the chat; local.md only on the author's machines.
 const SOURCES = ["core.md", "present.md", "local.md"].map((f) => join(HOME, f));
+const ANTIGRAVITY = join(HOME, "antigravity.md");
 // The hook that refuses `gh pr create` and `gh pr merge` until shipping-prs is loaded; settings.json points at it.
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
 const PROBLEMS = join(HOME, "problems.md");
@@ -259,7 +260,7 @@ async function main(): Promise<number> {
     console.error(`${(e as Error).message}\n\n${HELP}`);
     return 2;
   }
-  const missing = sources.find((p) => !existsSync(p));
+  const missing = [...sources, ANTIGRAVITY].find((p) => !existsSync(p));
   if (missing) {
     console.error(`Error: ${missing} is missing.`);
     return 2;
@@ -272,14 +273,16 @@ async function main(): Promise<number> {
       .map((l) => l.trim())
       .filter(Boolean),
   );
-  const withTrials = trialRules.length
-    ? Buffer.concat([text, Buffer.from(`\n## Rules on trial\n\n${trialRules.map((r) => `- ${r}`).join("\n")}\n`)])
-    : text;
+  const trialSuffix = trialRules.length
+    ? Buffer.from(`\n## Rules on trial\n\n${trialRules.map((r) => `- ${r}`).join("\n")}\n`)
+    : undefined;
+  const withTrials = (base: Buffer) => (trialSuffix ? Buffer.concat([base, trialSuffix]) : base);
+  const geminiBase = Buffer.concat([text, readFileSync(ANTIGRAVITY)]);
   const targets: [string, Buffer][] = [
     [join(homedir(), ".claude", "AGENTS.md"), text],
     [join(homedir(), ".claude", "CLAUDE.md"), IMPORT],
-    [join(homedir(), ".codex", "AGENTS.md"), withTrials],
-    [join(homedir(), ".gemini", "AGENTS.md"), withTrials],
+    [join(homedir(), ".codex", "AGENTS.md"), withTrials(text)],
+    [join(homedir(), ".gemini", "AGENTS.md"), withTrials(geminiBase)],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
     [join(homedir(), ".claude", "hooks", "rule-groups.mjs"), readFileSync(GROUPS_HOOK)],
     [join(homedir(), ".claude", "hooks", "compact-nudge.mjs"), readFileSync(COMPACT_HOOK)],

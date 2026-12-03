@@ -54,8 +54,8 @@ const isDoc =
   /\.(md|py|[cm]?[jt]sx?|ya?ml|sh|ps1|css|html|sql|toml|go|rs|java|kt|swift|cs|c|cpp|h|rb|php|gd|gdshader)$/i.test(file) &&
   !/\/\.claude\/(projects|plans)\/|\/problems\/[^/]+\.md$|\/\.gemini\/antigravity(?:-[^/]+)?\/brain\/|\/AppData\/Local\/Temp\/|^\/tmp\/|\/scratchpad\/|\/node_modules\/|lock\.ya?ml$|\.min\.|\.d\.ts$/i.test(file);
 // Agent rules, skills and their references, decision records, and the agents repo's home/ (its rules and this hook).
-// A Linux /home/ path does not match: only home/core.md, present.md, local.md, problems.md, home/hooks/ and home/trials/ do.
-const isRule = /(^|\/)(AGENTS|CLAUDE|SKILL)\.md$|\/skills\/[^/]+\/references\/|\/docs\/adr\/|\/home\/((core|present|local|problems)\.md|(hooks|trials)\/[^/]+)$/i.test(file);
+// A Linux /home/ path does not match: only home/core.md, present.md, local.md, antigravity.md, problems.md, home/hooks/ and home/trials/ do.
+const isRule = /(^|\/)(AGENTS|CLAUDE|SKILL)\.md$|\/skills\/[^/]+\/references\/|\/docs\/adr\/|\/home\/((core|present|local|antigravity|problems)\.md|(hooks|trials)\/[^/]+)$/i.test(file);
 
 function refuse(message) {
   if (antigravity) {
