@@ -64,16 +64,24 @@ test("installs the rule trials for the hook, gives Codex and Antigravity their r
   install(home, "--apply");
   const trials = existsSync(join(HOME, "trials")) ? readdirSync(join(HOME, "trials")) : [];
   expect(readdirSync(installed).sort()).toEqual(trials.sort());
+  const antigravity = readFileSync(join(HOME, "antigravity.md"), "utf8");
+  expect(`${RULES}${antigravity}`.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
+  const claude = readFileSync(join(home, ".claude", "AGENTS.md"), "utf8");
   const codex = readFileSync(join(home, ".codex", "AGENTS.md"), "utf8");
   const gemini = readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8");
-  expect(gemini).toBe(codex);
+  expect(claude).toBe(RULES);
   expect(codex.startsWith(RULES)).toBe(true);
+  expect(codex).not.toContain(antigravity.trim());
+  expect(gemini.startsWith(`${RULES}${antigravity}`)).toBe(true);
   for (const f of trials) {
     const on = /^## On\n([\s\S]*?)(?=^## |(?![\s\S]))/m
       .exec(readFileSync(join(HOME, "trials", f), "utf8").replaceAll("\r\n", "\n"))?.[1]
       ?.trim();
     // A hook on trial has no rule text to give; each line of On is a rule of its own.
-    for (const line of on ? on.split("\n") : []) expect(codex).toContain(`- ${line.trim()}\n`);
+    for (const line of on ? on.split("\n") : []) {
+      expect(codex).toContain(`- ${line.trim()}\n`);
+      expect(gemini).toContain(`- ${line.trim()}\n`);
+    }
   }
   install(home);
 });
