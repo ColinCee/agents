@@ -92,6 +92,7 @@ function folderAt(index, also) {
   const to = [...plain.slice(0, index).matchAll(moves)].map((m) => m[1]);
   for (let path of [...to, also].filter((p) => p && p !== "-")) {
     path = path.replaceAll(SP, " ").replace(/^~(?=\/|\\|$)/, homedir());
+    path = path.replace(/\$\{?(?:env:)?(\w+)\}?|%(\w+)%/gi, (m, a, b) => process.env[a ?? b] ?? m);
     if (process.platform === "win32") path = path.replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:");
     dir = resolve(dir ?? ".", path);
   }
