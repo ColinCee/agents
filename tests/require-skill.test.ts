@@ -172,6 +172,23 @@ describe("require-skill hook", () => {
     expect(merge('gh api graphql -f query="mutation{mergePullRequest(input:{})}"', { CHECKS: "pass" })).toBe(2);
   });
 
+  it("refuses AI attribution in commits and pull requests, as 8 of 16 sessions wrote it on 2 Dec", () => {
+    const sh = (command: string) => run("Bash", { command }, loaded);
+    const trailer = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
+    expect(sh(`git commit -m "$(printf 'Fix\\n\\n${trailer}')" -- a.ts`)).toBe(2);
+    expect(sh(`git commit -m "Fix" -m "${trailer}" -- a.ts`)).toBe(2);
+    expect(
+      sh('gh pr create --title t --body "x\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'),
+    ).toBe(2);
+    const message = join(dir, "msg.txt");
+    writeFileSync(message, `Fix\n\n${trailer}\n`);
+    expect(sh(`git commit -F "${message.replaceAll("\\", "/")}" -- a.ts`)).toBe(2);
+    writeFileSync(message, "Fix\n\nCo-Authored-By: Sam <sam@example.com>\n");
+    expect(sh(`git commit -F "${message.replaceAll("\\", "/")}" -- a.ts`)).toBe(0);
+    expect(sh('git commit -m "Fix" -- a.ts')).toBe(0);
+    expect(sh(`grep -r "${trailer}" .`)).toBe(0);
+  });
+
   it("reads the checks over REST when GraphQL is refused, as cloud sessions could merge nothing on 30 Nov", () => {
     const merge = (command: string, RUNS: string, STATUSES = "") =>
       run("Bash", { command }, loaded, { GRAPHQL: "refused", RUNS, STATUSES });
