@@ -25,6 +25,9 @@ Every turn reads this, unattended agents included; a project's `AGENTS.md` wins 
 - New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md`, no `CLAUDE.md`.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Fix what a failing check catches; never loosen the check to pass.
+- Pass a path to `rg` unless reading piped stdin, or it hangs waiting for input.
+- Never poll a background command or subagent; set any timeout and let its completion notice wake you.
+- Name the needed skills in each subagent brief so it loads them before acting.
 
 ## Facts
 
