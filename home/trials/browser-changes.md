@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: browser-changes
 started: 2026-12-01
 ---
