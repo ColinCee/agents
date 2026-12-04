@@ -10,7 +10,7 @@ Every turn reads this, unattended agents included; a project's `AGENTS.md` wins 
 | Adding, moving or splitting files | `placing-code` |
 | Measuring, comparing or speeding things up | `comparing-options` |
 | A skill's step fails | Fix the skill, or say how for someone else's |
-| Fixing a bug | `fixing-bugs` |
+| Investigating or fixing a bug | `fixing-bugs` |
 | Changing rules, skills or hooks | Only by pull request in the agents repo, one short sentence each |
 
 ## Doing the work
