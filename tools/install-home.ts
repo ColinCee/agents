@@ -67,6 +67,7 @@ const SKILLS = resolve(HOME, "..", "skills");
 const OTHER_SKILLS: Record<string, string> = {
   "controlling-home-assistant":
     "https://raw.githubusercontent.com/ColinCee/homelab/main/.github/skills/controlling-home-assistant/SKILL.md",
+  "homelab-oncall": "https://raw.githubusercontent.com/ColinCee/homelab/main/.github/skills/homelab-oncall/SKILL.md",
   "reaching-homelab-devices":
     "https://raw.githubusercontent.com/ColinCee/homelab/main/.github/skills/reaching-homelab-devices/SKILL.md",
 };
