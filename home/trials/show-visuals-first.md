@@ -1,5 +1,5 @@
 ---
-status: testing
+status: settled
 measures: show-visuals-first
 started: 2026-12-03
 name: Asking to decide, confirm or ship visual work without showing its video or picture first
