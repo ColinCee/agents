@@ -4,6 +4,8 @@ One line per settled result about the author's agent rules, newest first, each l
 
 | Settled | Finding | Write-up |
 |---|---|---|
+| Dec 2026 | "Keep replies short and scannable, with visuals or artifacts when they help", in place of the 150-word hook: long replies with no picture rose from 59% (103 tasks) to 79% (16 tasks; change +34%, +15% to +53%), before and after, and long replies from 49% with the hook to 63%; worse, so the line goes back to "Keep replies short and scannable." | [Rule trials](keep-going.md) |
+| Dec 2026 | "Show visual work as a picture or video before asking him to decide, confirm or ship it": its measure counted merge and permission questions on any day with a visual edit, and a reply naming the edited file as shown; counted per turn, 1 miss in 315 chances, none of 24 since; too rare to judge, kept, no longer tracked | [Rule trials](keep-going.md) |
 | Dec 2026 | "Change a service by CLI, API or connector; use a browser only if none works": called worse (93% to 100%) by a measure that counted screenshots as clicks; recounted on clicks after opening an outside site, 66% before (56 session-days), 40% after (5); can't tell, kept, no longer tracked | [Rule trials](keep-going.md) |
 | Dec 2026 | "Send off-task work over a few lines to a new session", the shorter line: done in the session 25% before (8 tasks), none of 5 after; too rare to judge, kept, no longer tracked | [Rule trials](keep-going.md) |
 | Dec 2026 | Cutting "Remove your worktree once its pull request merges or closes": worktrees agents left rose from 11% (55 tasks) to 45% (24 tasks; change +307%, +128% to +644%), before and after, the cost of the cut the author asked for | [Rule trials](keep-going.md) |

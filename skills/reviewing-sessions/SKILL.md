@@ -36,7 +36,7 @@ Claude Code keeps each session in `~/.claude/projects/<project>/<session id>.jso
 uv run --with duckdb --with pytz python -c "import duckdb,sys; [print(*r, sep=' | ') for r in duckdb.sql(sys.stdin.read()).fetchall()]" < query.sql
 ```
 
-Read lines as raw JSON and pull out the fields you need (all columns at once runs out of memory). For the project, add `filename=true` and take `regexp_extract(replace(filename, chr(92), '/'), 'projects/([^/]+)/', 1)`. Cut long text with `left()` when listing, then read what matters in full. One session's messages in order:
+Read lines as raw JSON and pull out the fields you need (all columns at once runs out of memory). For the project, add `filename=true` and take `regexp_extract(replace(filename, chr(92), '/'), 'projects/([^/]+)/', 1)`. Cut long text with `left()` when listing; `at` is a keyword, so never an alias. One session's messages in order:
 
 ```sql
 with e as (select json j from read_ndjson_objects('<home>/.claude/projects/*/*.jsonl', ignore_errors=true, maximum_object_size=268435456)),
