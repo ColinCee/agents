@@ -6,7 +6,7 @@ How a change to an agent rule is tested and then tracked, and how often agents s
 
 A skill change is tested the same day by its `evals/` cases (`claude plugin eval skills/<name>`, with and without the skill; an old version by running its commit). A new wording is first replayed on past moments (hours), then put on trial: every task gets it, and its mistake rate since against before gives the verdict on its third day of real use (a day the user typed to an agent), never later. A mistake with under 2 chances a day is too rare for three days, so its replay, run on day 1, decides. [agent-experiments](https://github.com/ColinCee/agent-experiments) counts each rule's misses from the user's `measures/measures.sql`, gives the verdicts, runs replays and draws the daily overview page; how and why: its [architecture](https://github.com/ColinCee/agent-experiments/blob/main/docs/architecture.md). When to run it: [reviewing-sessions](../skills/reviewing-sessions/SKILL.md), step 6. CI (`npm run rule-changes`) fails a pull request that adds or rewords a line in `home/` outside a trial, or settles one untested; `daily` exits 1 for a trial still testing after its verdict.
 
-Data stays in `~/.claude/keep-going/`, never in this repository: it is the user's own sessions. `backup.toml` lists it for the user's nightly PC backup.
+Data stays in `~/.claude/keep-going/`, never in this repository: it is the user's own sessions.
 
 - **A trial file** is `home/trials/<name>.md`:
 

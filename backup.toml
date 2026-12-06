@@ -1,4 +1,0 @@
-# Data of this project that is not in Git, sent nightly to the homelab and backed up there
-# (homelab repository: scripts/pc_backup.py, docs/architecture.md, Backups): the daily
-# session review's records (docs/keep-going.md), and the problems agents log.
-paths = ["~/.claude/keep-going", "~/.claude/problems"]
