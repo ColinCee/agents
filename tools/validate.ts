@@ -369,7 +369,7 @@ function checkRules(root: string, report: Report): void {
           .trim(),
       );
   };
-  for (const path of [...at("home"), ...at("home/trials")])
+  for (const path of at("home"))
     for (const rule of rules(path)) {
       const words = rule.split(/\s+/).length;
       if (words > RULE_WORDS || /[.!?]\s+[A-Z`"(\d*]/.test(rule.replace(/\b(e\.g|i\.e|vs)\./g, "$1")))

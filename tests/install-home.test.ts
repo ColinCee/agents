@@ -16,13 +16,16 @@ import { expect, test } from "vitest";
 
 const TOOL = resolve(import.meta.dirname, "..", "tools", "install-home.ts");
 const HOME = resolve(import.meta.dirname, "..", "home");
-const RULES = ["core.md", "present.md", "local.md"].map((f) => readFileSync(join(HOME, f), "utf8")).join("");
-// Every turn reads them, and Anthropic advises keeping such files under about 200 lines. Growth below that is the
-// reviewers' to question (shipping-prs, references/review.md), not this test's.
+const SHARED = readFileSync(join(HOME, "AGENTS.md"), "utf8");
+const LOCAL = readFileSync(join(HOME, "local.md"), "utf8");
+const CLAUDE = readFileSync(join(HOME, "claude.md"), "utf8");
+const ANTIGRAVITY = readFileSync(join(HOME, "antigravity.md"), "utf8");
+const RULES = `${SHARED}${LOCAL}`;
 const RULES_MAX_LINES = 200;
 
 test("the rules stay under the line limit", () => {
-  expect(RULES.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
+  expect(`${RULES}${CLAUDE}`.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
+  expect(`${RULES}${ANTIGRAVITY}`.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
 });
 
 // homedir() reads HOME on macOS and Linux and USERPROFILE on Windows; set both to an empty folder. CI is set so no
@@ -38,56 +41,40 @@ function install(home: string, ...args: string[]): void {
 test("installs the rules and a CLAUDE.md that imports them", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   install(home, "--apply");
-  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(RULES);
+  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(`${RULES}${CLAUDE}`);
   expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
-  expect(readFileSync(join(home, ".claude", "problems.md"), "utf8")).toBe(
-    readFileSync(join(HOME, "problems.md"), "utf8"),
-  );
+  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).toBe(RULES);
+  expect(readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8")).toBe(`${RULES}${ANTIGRAVITY}`);
   install(home); // exits 0 only when everything matches
 });
 
 test("--cloud leaves out local.md", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   install(home, "--apply", "--cloud");
-  const cloud = ["core.md", "present.md"].map((f) => readFileSync(join(HOME, f), "utf8")).join("");
-  const local = readFileSync(join(HOME, "local.md"), "utf8");
-  const antigravity = readFileSync(join(HOME, "antigravity.md"), "utf8");
-  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(cloud);
-  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).not.toContain(local.trim());
-  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).not.toContain(antigravity.trim());
-  expect(readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8").startsWith(`${cloud}${antigravity}`)).toBe(true);
+  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(`${SHARED}${CLAUDE}`);
+  expect(readFileSync(join(home, ".codex", "AGENTS.md"), "utf8")).toBe(SHARED);
+  expect(readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8")).toBe(`${SHARED}${ANTIGRAVITY}`);
   install(home, "--cloud");
-  // Both claude.ai environments' setup scripts still pass the old name; an unknown option would stop their sessions.
   install(home, "--unattended");
 });
 
-test("installs the rule trials for the hook, gives Codex and Antigravity their rules, and removes a trial that has left the repo", () => {
+test("removes retired trials, problems.md, rule-groups.mjs, asd-ste100, and find-skills", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
-  const installed = join(home, ".claude", "trials");
-  mkdirSync(installed, { recursive: true });
-  writeFileSync(join(installed, "ended.md"), "## On\nA rule whose trial is over.\n");
+  mkdirSync(join(home, ".claude", "trials"), { recursive: true });
+  writeFileSync(join(home, ".claude", "trials", "ended.md"), "## On\nOld.\n");
+  writeFileSync(join(home, ".claude", "problems.md"), "# Old\n");
+  mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
+  writeFileSync(join(home, ".claude", "hooks", "rule-groups.mjs"), "// old\n");
+  mkdirSync(join(home, ".claude", "skills", "asd-ste100"), { recursive: true });
+  writeFileSync(join(home, ".claude", "skills", "asd-ste100", "SKILL.md"), "old\n");
+  mkdirSync(join(home, ".agents", "skills", "find-skills"), { recursive: true });
+  writeFileSync(join(home, ".agents", "skills", "find-skills", "SKILL.md"), "old\n");
   install(home, "--apply");
-  const trials = existsSync(join(HOME, "trials")) ? readdirSync(join(HOME, "trials")) : [];
-  expect(readdirSync(installed).sort()).toEqual(trials.sort());
-  const antigravity = readFileSync(join(HOME, "antigravity.md"), "utf8");
-  expect(`${RULES}${antigravity}`.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
-  const claude = readFileSync(join(home, ".claude", "AGENTS.md"), "utf8");
-  const codex = readFileSync(join(home, ".codex", "AGENTS.md"), "utf8");
-  const gemini = readFileSync(join(home, ".gemini", "AGENTS.md"), "utf8");
-  expect(claude).toBe(RULES);
-  expect(codex.startsWith(RULES)).toBe(true);
-  expect(codex).not.toContain(antigravity.trim());
-  expect(gemini.startsWith(`${RULES}${antigravity}`)).toBe(true);
-  for (const f of trials) {
-    const on = /^## On\n([\s\S]*?)(?=^## |(?![\s\S]))/m
-      .exec(readFileSync(join(HOME, "trials", f), "utf8").replaceAll("\r\n", "\n"))?.[1]
-      ?.trim();
-    // A hook on trial has no rule text to give; each line of On is a rule of its own.
-    for (const line of on ? on.split("\n") : []) {
-      expect(codex).toContain(`- ${line.trim()}\n`);
-      expect(gemini).toContain(`- ${line.trim()}\n`);
-    }
-  }
+  expect(existsSync(join(home, ".claude", "trials"))).toBe(false);
+  expect(existsSync(join(home, ".claude", "problems.md"))).toBe(false);
+  expect(existsSync(join(home, ".claude", "hooks", "rule-groups.mjs"))).toBe(false);
+  expect(existsSync(join(home, ".claude", "skills", "asd-ste100"))).toBe(false);
+  expect(existsSync(join(home, ".agents", "skills", "find-skills"))).toBe(false);
   install(home);
 });
 
@@ -265,10 +252,10 @@ test("adds the hook to settings.json, turns app memory off and keeps every other
 test.skipIf(process.platform === "win32")("replaces a CLAUDE.md link without writing through it", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude"));
-  writeFileSync(join(home, ".claude", "AGENTS.md"), RULES);
+  writeFileSync(join(home, ".claude", "AGENTS.md"), `${RULES}${CLAUDE}`);
   symlinkSync("AGENTS.md", join(home, ".claude", "CLAUDE.md"));
   install(home, "--apply");
-  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(RULES);
+  expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(`${RULES}${CLAUDE}`);
   expect(lstatSync(join(home, ".claude", "CLAUDE.md")).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
 });

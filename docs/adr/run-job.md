@@ -1,6 +1,6 @@
 # How heavy jobs share one PC
 
-Agents run heavy jobs directly; `run-job`, still installed, has its method in `src/run-job/run-job.mts`.
+Agents run heavy jobs directly; `run-job` was retired and removed from this repository.
 
 ## Lost, and why
 

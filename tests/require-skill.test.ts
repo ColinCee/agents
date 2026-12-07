@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -77,12 +77,6 @@ function hook(tool_name: string, tool_input: object, transcript = empty, env: ob
   });
 }
 const run = (...args: Parameters<typeof hook>): number | null => hook(...args).status;
-// Why a session with no skill loaded is refused: the message names the skill to load.
-function refusal(tool_name: string, tool_input: object): string {
-  const done = hook(tool_name, tool_input);
-  expect(done.status).toBe(2);
-  return done.stderr;
-}
 
 describe("require-skill hook", () => {
   it("refuses a commit that names no paths, as agents ran it in a shared checkout", () => {
@@ -116,40 +110,20 @@ describe("require-skill hook", () => {
     expect(run("Write", { file_path: home(".gemini/AGENTS.md") }, loaded)).toBe(2);
     expect(run("Edit", { file_path: home(".claude/hooks/require-skill.mjs") })).toBe(2);
     expect(run("Edit", { file_path: home(".claude/projects/p/memory/m.md") })).toBe(0);
-    expect(run("Edit", { file_path: home(".claude/problems.md") })).toBe(2);
-    expect(run("Write", { file_path: home(".claude/problems/slow-hook.md") })).toBe(0);
-    expect(run("Write", { file_path: "/srv/repo/problems/slow-build.md" })).toBe(0);
     expect(run("Edit", { file_path: "D:\\repo\\.claude\\skills\\writing-posts\\SKILL.md" }, loaded)).toBe(0);
-  });
-
-  it("counts a subagent's own Skill calls, kept beside the session's transcript", () => {
-    const session = join(dir, "session.jsonl");
-    writeFileSync(session, '{"type":"user","message":{"content":"hi"}}\n');
-    mkdirSync(join(dir, "session", "subagents"), { recursive: true });
-    writeFileSync(join(dir, "session", "subagents", "agent-a1.jsonl"), readFileSync(loaded, "utf8"));
-    const push = (agent_id?: string) =>
-      spawnSync("node", [HOOK], {
-        input: JSON.stringify({
-          tool_name: "Bash",
-          tool_input: { command: "git push -u origin x" },
-          transcript_path: session,
-          agent_id,
-        }),
-        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, REQUIRE_SKILL_GH: fakeGh },
-      }).status;
-    expect(push("a1")).toBe(0);
-    expect(push()).toBe(2);
   });
 
   it("never traps an agent whose transcript can't be read", () => {
     expect(run("Bash", { command: "gh pr create --fill" }, join(dir, "missing.jsonl"))).toBe(0);
   });
 
-  it("needs shipping-prs before a first push or a pull request", () => {
-    expect(run("Bash", { command: "git push -u origin feature" })).toBe(2);
-    expect(run("Bash", { command: "gh pr create --fill" })).toBe(2);
-    expect(run("Bash", { command: "git push -u origin feature" }, loaded)).toBe(0);
-    expect(run("Bash", { command: "gh pr view 3" })).toBe(0);
+  it("allows code, markdown, rule edits, and PR creation without force-loading skills", () => {
+    expect(run("Bash", { command: "git push -u origin feature" })).toBe(0);
+    expect(run("Bash", { command: "gh pr create --fill" })).toBe(0);
+    expect(run("Edit", { file_path: "D:\\repo\\README.md" })).toBe(0);
+    expect(run("Edit", { file_path: "D:\\repo\\src\\a.ts" })).toBe(0);
+    expect(run("Edit", { file_path: "D:\\repo\\AGENTS.md" })).toBe(0);
+    expect(run("PowerShell", { command: 'hyperfine "npm test"' })).toBe(0);
   });
 
   it("merges only once the checks pass, as a required check would", () => {
@@ -286,71 +260,12 @@ describe("require-skill hook", () => {
     expect(push(`git push -u ${bare} main`, { PR: "", CHECKS: "none" })).toBe(2);
   }, 30_000);
 
-  it("needs comparing-options before a benchmark", () => {
-    expect(refusal("PowerShell", { command: 'hyperfine "npm test"' })).toMatch(/comparing-options/);
-    expect(run("PowerShell", { command: 'hyperfine "npm test"' }, loaded)).toBe(0);
-  });
-
-  it("needs only writing-comments before writing a new code file", () => {
-    // Outside the temp folder, wherever this checkout sits: the hook leaves scratch files alone.
-    const fresh = resolve("/", "no-such-repo", "no-such-check.ts");
-    expect(refusal("Write", { file_path: fresh })).toMatch(/Load the writing-comments skill/);
-    expect(run("Write", { file_path: fresh }, loading("writing-comments"))).toBe(0);
-  });
-
-  it("routes each edit to the one skill it needs: a doc, code, or agent rules", () => {
-    // A Linux home, built here so validate's user-folder check does not refuse this file. It is not this repo's home/.
-    const linuxHome = ["", "home", "u"].join("/");
-    const routes: [string, string][] = [
-      ["D:\\repo\\README.md", "updating-docs"],
-      ["D:\\repo\\docs\\plan.md", "updating-docs"],
-      ["D:\\repo\\src\\a.ts", "writing-comments"],
-      ["D:\\repo\\deploy.yml", "writing-comments"],
-      [`${linuxHome}/repo/src/a.py`, "writing-comments"],
-      ["D:\\repo\\game\\card.gd", "writing-comments"],
-      [`${linuxHome}/repo/notes.md`, "updating-docs"],
-      ["D:\\repo\\AGENTS.md", "recording-learnings"],
-      ["D:\\repo\\CLAUDE.md", "recording-learnings"],
-      ["D:\\repo\\.claude\\skills\\x\\SKILL.md", "recording-learnings"],
-      ["D:\\repo\\docs\\adr\\0001-x.md", "recording-learnings"],
-      ["D:\\agents\\home\\core.md", "recording-learnings"],
-      ["D:\\agents\\home\\hooks\\require-skill.mjs", "recording-learnings"],
-    ];
-    for (const [file_path, skill] of routes) {
-      expect(refusal("Edit", { file_path }), file_path).toMatch(new RegExp(`Load the ${skill} skill`));
-      expect(run("Edit", { file_path }, loading(skill)), file_path).toBe(0);
-      expect(run("Edit", { file_path }, loading(...ALL.filter((s) => s !== skill))), file_path).toBe(2);
-    }
-  });
-
-  it("asks for no skill before editing data, lock files or the app's memory", () => {
-    expect(run("Write", { file_path: "D:\\profile\\.claude\\projects\\p\\memory\\m.md" })).toBe(0);
-    expect(run("Write", { file_path: "D:\\repo\\data.json" })).toBe(0);
-    expect(run("Write", { file_path: "D:\\repo\\pnpm-lock.yaml" })).toBe(0);
-  });
-
-  it("handles Antigravity PreToolUse payloads and checks read_file of SKILL.md", () => {
-    const agyTranscript = (skills: string[]) => {
-      const path = join(dir, `agy-${skills.join("+") || "none"}.jsonl`);
-      const lines = [
-        { source: "USER_EXPLICIT", type: "USER_INPUT", content: "hi" },
-        ...skills.map((s) => ({
-          source: "MODEL",
-          type: "PLANNER_RESPONSE",
-          tool_calls: [
-            { name: "read_file", args: { Path: JSON.stringify(join(fakeHome, ".claude", "skills", s, "SKILL.md")) } },
-          ],
-        })),
-      ];
-      writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n"));
-      return path;
-    };
-    const agy = (name: string, args: object, skills: string[] = []) => {
+  it("handles Antigravity PreToolUse payloads for safety invariants without gating edits", () => {
+    const agy = (name: string, args: object) => {
       const done = spawnSync("node", [HOOK], {
         input: JSON.stringify({
           hookEventName: "PreToolUse",
           toolCall: { name, args },
-          transcriptPath: agyTranscript(skills),
           cwd: resolve(__dirname, ".."),
         }),
         encoding: "utf8",
@@ -362,33 +277,9 @@ describe("require-skill hook", () => {
 
     expect(agy("run_command", { CommandLine: 'git commit -m "no paths"' }).decision).toBe("deny");
     expect(agy("run_command", { CommandLine: 'git commit -m "ok" -- docs/a.md' })).toEqual({ decision: "allow" });
-    const denied = agy("edit_file", { Path: "D:\\repo\\src\\a.ts" });
-    expect(denied.decision).toBe("deny");
-    expect(denied.reason).toContain("writing-comments");
-    expect(agy("edit_file", { Path: "D:\\repo\\src\\a.ts" }, ["writing-comments"])).toEqual({ decision: "allow" });
-    expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" }).decision).toBe("deny");
-    expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" }, ["updating-docs"])).toEqual({
-      decision: "allow",
-    });
-    expect(agy("multi_replace_file_content", { TargetFile: "D:\\repo\\src\\a.ts" }).decision).toBe("deny");
-    expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" }).decision).toBe("deny");
-    expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" }, ["writing-comments"])).toEqual({ decision: "allow" });
-    // Antigravity artifacts and scratch files under brain/ do not require project skills.
-    expect(agy("write_file", { Path: "D:\\profile\\.gemini\\antigravity\\brain\\id1\\scratch\\pr.md" })).toEqual({
-      decision: "allow",
-    });
-    expect(agy("write_file", { Path: "D:\\profile\\.gemini\\antigravity\\brain\\id1\\scratch\\tmp.py" })).toEqual({
-      decision: "allow",
-    });
-    expect(agy("write_file", { Path: join(fakeHome, ".gemini", "AGENTS.md") }, ALL).decision).toBe("deny");
-    expect(agy("edit_file", { Path: join(fakeHome, ".claude", "hooks", "rule-groups.mjs") }, ALL).decision).toBe(
-      "deny",
-    );
-    const agyRuleEdit = agy("edit_file", { Path: "D:\\repo\\home\\antigravity.md" });
-    expect(agyRuleEdit.decision).toBe("deny");
-    expect(agyRuleEdit.reason).toContain("recording-learnings");
-    expect(agy("edit_file", { Path: "D:\\repo\\home\\antigravity.md" }, ["recording-learnings"])).toEqual({
-      decision: "allow",
-    });
+    expect(agy("edit_file", { Path: "D:\\repo\\src\\a.ts" })).toEqual({ decision: "allow" });
+    expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" })).toEqual({ decision: "allow" });
+    expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" })).toEqual({ decision: "allow" });
+    expect(agy("edit_file", { Path: join(fakeHome, ".gemini", "AGENTS.md") }).decision).toBe("deny");
   });
 });
