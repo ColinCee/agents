@@ -40,4 +40,4 @@ rm -rf /opt/agents && git clone --depth 1 https://github.com/ColinCee/agents /op
 - A skill can make an agent worse: about one task in five, in published tests.
 - Nobody knows how several skills mix.
 
-So a skill stays only while it clearly helps. Sources: [docs/research.md](docs/research.md). Settled rule lessons: [docs/findings.md](docs/findings.md). Rules for this repository: [AGENTS.md](AGENTS.md).
+So a skill stays only while it clearly helps. Sources: [docs/research.md](docs/research.md). Rules for this repository: [AGENTS.md](AGENTS.md).
