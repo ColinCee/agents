@@ -19,9 +19,3 @@ Agents fix the file in front of them, so a repository's layout drifts: a `script
 4. **Find duplicates and dead files**: two files or functions doing one job, two copies of one list, constant or config, and files nothing uses or runs. Plan one home for each and plan deleting the dead.
 5. **Check the plan**: count the uses that cross a top-level folder before and after; the new layout crosses fewer, and no two folders import each other. A big file doing several jobs is split in its own change (`references/splitting.md`), not in this pass.
 6. **Write it down**: a table of folders and their jobs, then every move as old path → new path. The layout ships with a test that keeps it: it fails on a top-level folder missing from the table, a catch-all name, a single-use file away from its user, or a test away from its code. Without one, the next agent undoes the layout.
-
-## Traps
-
-- Splitting a flat package into feature folders adds crossings when every feature imports a shared core: keep the core at the package's top, so features only import upward.
-- A folder named for a tool's convention or a technology (`conf.d/`, `yaml/`) hides its job; name it for the job.
-- Paths a host installs, a unit runs or CI names are contracts: each move updates every reference in the same change.

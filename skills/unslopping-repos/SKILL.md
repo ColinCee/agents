@@ -24,6 +24,5 @@ Ask which mode applies if the user did not say:
 
 ## Traps
 
-- **Delete layers before polishing nits:** Narrow bug-hunting inside a bloated or duplicate layer polishes a local minimum.
 - **Verify risky deletions against live data:** Check that filename, cache, or manifest changes will not orphan existing user files or re-trigger paid API calls.
 - **Test new linter rules on a real violation:** Negated ignore globs can cancel each other out silently, and broad rule groups can conflict with intentional project conventions.

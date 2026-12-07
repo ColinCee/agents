@@ -58,10 +58,3 @@ When asked to update documents, end with this table, then one line on what was l
 
 | Where | Was | Now |
 |---|---|---|
-
-## Traps
-
-- One game's docs reached 17,000 words (a design doc restating code and data numbers, records full of history); one pass cut them to 6,000.
-- A design doc of ten sections of tables read as a wall; the user wanted the picture and five lines first, the detail one click away.
-- A README was rewritten twice for its order, not its content: an introduction first, the main table halfway down, a heading naming a tool nobody had explained. Put the most-used table first and say what each thing is where it appears.
-- A results document's summary line went stale twice while its table was right, and a post quoting it updated one chart but left the others, the captions and the title on the old numbers.
