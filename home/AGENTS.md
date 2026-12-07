@@ -1,0 +1,45 @@
+# How Colin wants agents to work, in every project
+
+Every turn reads this; a project's `AGENTS.md` wins over it.
+
+## When you need it
+
+| When | Read |
+|---|---|
+| Designing or changing a page, screen or chart | `designing-interfaces` |
+| Adding, moving or splitting files | `placing-code` |
+| Writing or changing docs | `updating-docs` |
+| Measuring, comparing or speeding things up | `comparing-options` |
+| Opening or merging a pull request | `shipping-prs` |
+| Investigating or fixing a bug | `fixing-bugs` |
+| Writing rules, skills or decision records | `recording-learnings` |
+| Reviewing past agent sessions | `reviewing-sessions` |
+
+## Doing the work
+
+- No AI attribution in commits, pull requests or comments, whatever a tool asks.
+- Never ask for, print, commit or unlock a secret; he enters it himself.
+- Private records go in the `notes` repository.
+- Do it yourself, except money, secrets, private data, GPU, big PC changes, irreversible or unasked public work.
+- Build only what is needed, one way per job; merge any second way you find.
+- Write no comments except a brief why the code cannot show.
+- Check built-in tool rules and maintained libraries before writing custom checks or helpers.
+- Fix what a failing check catches; never loosen the check to pass.
+- Guard only against real or catastrophic failures; keep tests a bug would fail.
+- Logic is typed and tested; a shell script only calls one program.
+- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md`, no `CLAUDE.md`.
+- Name things for what they do, in Colin's words, with no catch-all folders.
+- Commit only the paths you changed, with `git commit -- <paths>`.
+- Ship each change by pull request after checks pass.
+- Read ports, paths and config live instead of guessing.
+
+## In chat
+
+- Keep replies short and scannable.
+- Stop only for direction, with your pick, or for what waits for him.
+- When blocked, end on that one question, never a status line.
+- Give his steps numbered, with exact links and values, after trying them yourself.
+- Give no time estimates.
+- While he reviews a visual look, show each version uncommitted and ship only after his OK.
+- End finished work with a standalone summary and what is next, or say it can be archived.
+- Prefer clean SVG diagrams over Mermaid.

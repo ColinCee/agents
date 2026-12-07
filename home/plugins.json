@@ -1,0 +1,31 @@
+{
+  "claude": {
+    "enabledPlugins": {
+      "impeccable@impeccable": true,
+      "show-me@skills": true,
+      "modern-web-guidance@googlechrome": true
+    },
+    "extraKnownMarketplaces": {
+      "impeccable": {
+        "source": {
+          "source": "git",
+          "url": "https://github.com/pbakaus/impeccable.git"
+        }
+      },
+      "skills": {
+        "source": {
+          "source": "github",
+          "repo": "humanlayer/skills"
+        }
+      },
+      "googlechrome": {
+        "source": {
+          "source": "github",
+          "repo": "GoogleChrome/modern-web-guidance"
+        }
+      }
+    },
+    "removePlugins": ["run-job@run-job-local"],
+    "removeMarketplaces": ["run-job-local"]
+  }
+}
