@@ -16,7 +16,7 @@ Skills, instructions and tools for coding agents.
 | [comparing-options](skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug at its cause: reproduces it first as a failing test, names the class of bug and designs it away or fixes every instance, and proves it with the cheapest run that could fail. Not yet tried on its own. |
 | [reviewing-sessions](skills/reviewing-sessions/SKILL.md) | by itself, or `/reviewing-sessions` | Finds what you keep correcting, typed or edited by hand in the agent's text, fixes each where it belongs, and measures whether the fix works. |
-| [unslopping-repos](skills/unslopping-repos/SKILL.md) | by itself | Simplifies a repository end to end with an unconstrained architecture and tool-replacement pass before convergence bug-and-slop passes. Not yet tried on its own. |
+| [unslopping-repos](skills/unslopping-repos/SKILL.md) | only when asked, `/unslopping-repos` | Brings a repository to a minimal, fast, agent-ready standard, in parity or rethink mode. Not yet tried on its own. |
 
 ```bash
 npx skills add ColinCee/agents --global --skill '*' --agent claude-code
