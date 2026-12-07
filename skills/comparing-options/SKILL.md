@@ -26,17 +26,9 @@ One line first: the decision and the margin. Then:
 
 Then why any existing comparison disagrees, and how sure the answer is.
 
-## Gotchas
+## Traps
 
-From real corrections:
-
-- An agent picked a default model without measuring the alternatives; asked "why that model?", it had no answer. Measure all candidates side by side before choosing.
 - Labels a model drafted to save time looked like a test set; the model that drafted them won every comparison against them.
 - Keeping only cases where a measure "looked reliable" decided a result once, and reversed it; the reliability was measured after the treatment.
-- A comparison nobody could summarise in one line produced verdicts no one could use.
-- One side of a speed comparison ran a newer commit with a faster type check; part of its "win" was the code change.
+- One side of a speed comparison ran a newer commit with a faster type check, and a baseline reused from hours earlier varied by 15 s between runs.
 - Two timings looked normal while the thing under test was off: every run failed in under a second, and a cache disk was silently empty.
-- A baseline reused from hours earlier varied by 15 s between runs.
-- A store bake-off took 42 hours to pick. Trials first ran one after another, one spent 76 minutes in a step with no timeout, and a sped-up replay ranked one store 500 MB lighter where the real rate tied. A side-by-side screen, built 17 hours in, did the cutting; the last 20 hours tested what the pick hinged on least (memory, disk, crashes) while the must-haves it hinged on waited.
-- That pick's tie-break, one program for everything, rested on one log alert firing and one admin login. After the pick, short probes found clears held back until the repeat interval, per-series alerts that never clear, lower-cased metric names and no read-only login: the switch-over needed two extra services. And in every scored round one store's collector had the wrong login, so it never got the host's own load.
-- 288 batches of game runs printed only at the end; stopped halfway, nine minutes of results were lost, and the options had run in blocks, so half a run compared nothing. Its size came from a 10-run timing that ignored what else the PC was running.

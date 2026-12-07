@@ -13,6 +13,6 @@ Agents build their first idea and the user later names the tool that already did
 3. **Check the built-in rules of tools already installed first** (the linter, the test runner, the framework): a rule there adds no dependency.
 4. **Say what was found before building**, in the plan or the first message: per job, the tool you will use, or that none fits and why. Adopt one only when it is widely used, maintained, and leaves the project simpler than what it replaces; a library for a few lines of maths in a rarely run script is not. Then use the tool with its own config, not a wrapper script around it.
 
-## Gotchas
+## Traps
 
 - A review covering every angle of a large diff skipped this question twice; asked alone, it found both tools.

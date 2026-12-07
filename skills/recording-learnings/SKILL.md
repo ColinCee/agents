@@ -36,9 +36,3 @@ A decision record (ADR) keeps only what code cannot: options that lost, so no on
 - Where: `docs/adr/<area>.md`, never numbered, so a deletion renumbers nothing, in the repository that owns it. One across repositories lives with the main system; the rest link to it.
 - Shape: one line on what was chosen, then "Lost, and why" (each option that lost, with the number that proves it) and "Traps" (what the code cannot show). No status, migration steps or history, and no timings or tables the code or tests hold. Evidence longer than a line goes in `docs/adr/<area>/`; raw data and harnesses stay out of the repository.
 - Editing: new evidence or a changed choice rewrites that area's record in place, never a new one beside it; records split across one area merge into one.
-
-## Gotchas
-
-- One monitoring decision grew three records, each superseding the last, so no single page said what stood or why.
-- A game's records held status, history and timing tables; two were deleted, a speed test and another record already holding their numbers.
-- Agents wrote a record for every choice; two of one repository's five described a design nobody had compared, and were deleted as waste. No comparison run, no record.

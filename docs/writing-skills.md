@@ -45,7 +45,7 @@ skills/<name>/
 - Teach the method, not one answer. Steps that work for any project of the kind.
 - One default, not a list of choices. Name another way only with the case it is for.
 - Be exact where a mistake is costly (the command to run, what must not be deleted) and loose where judgement is better.
-- Keep a list of gotchas: the facts that are not what a careful agent would guess. When the skill fails in use, the correction goes there.
+- Add a `## Traps` section only when a skill has non-obvious traps that actually bit a real run; delete a trap once a check catches it or newer models stop hitting it.
 - For output with a fixed shape, show a template.
 - No dates or versions that will go stale.
 - Name no agent's own tools: say what to do ("search the code", "ask the user"). Validate knows only some tool names.
