@@ -26,7 +26,6 @@ fromRepo = fromRepo.map((name) => `.claude/skills/${String(name).toLowerCase()}/
 const installed = [
   ...fromRepo,
   ".claude/hooks/require-skill.mjs",
-  ".claude/hooks/compact-nudge.mjs",
   ".claude/agents.md",
   ".claude/claude.md",
   ".codex/agents.md",
