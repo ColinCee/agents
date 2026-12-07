@@ -26,7 +26,7 @@ Results with and without each skill: [bench/](bench/).
 
 [home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and third-party Claude Code plugins. Install: `npm run install-home -- --apply`.
 
-That also installs the homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`; skipped in CI), [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, and no edits to installed copies), and [home/hooks/compact-nudge.mjs](home/hooks/compact-nudge.mjs) (Antigravity context banner). It turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`.
+That also installs the homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`; skipped in CI) and [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, and no edits to installed copies). It turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`.
 
 A cloud environment (claude.ai) starts each session from a fresh container, so its setup script runs the same install with `--cloud` (skipping `local.md`):
 

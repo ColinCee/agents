@@ -34,7 +34,6 @@ const CLAUDE = join(HOME, "claude.md");
 const ANTIGRAVITY = join(HOME, "antigravity.md");
 const PLUGINS = join(HOME, "plugins.json");
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
-const COMPACT_HOOK = join(HOME, "hooks", "compact-nudge.mjs");
 // Claude Code reads ~/.claude/CLAUDE.md, never ~/.claude/AGENTS.md; a relative import resolves beside the file.
 const IMPORT = Buffer.from("@AGENTS.md\n");
 const SKILLS = resolve(HOME, "..", "skills");
@@ -181,9 +180,7 @@ function geminiHooksTarget(): [string, Buffer] {
       },
     ],
   };
-  config["compact-nudge"] = {
-    PreInvocation: [{ type: "command", command: hookCommand("compact-nudge.mjs") }],
-  };
+  delete config["compact-nudge"];
   delete config["reply-length"];
   const want = Buffer.from(`${JSON.stringify(config, null, 2)}\n`);
   const same = existsSync(path) && JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(config);
@@ -262,7 +259,6 @@ async function main(): Promise<number> {
     [join(homedir(), ".codex", "AGENTS.md"), baseText],
     [join(homedir(), ".gemini", "AGENTS.md"), geminiText],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
-    [join(homedir(), ".claude", "hooks", "compact-nudge.mjs"), readFileSync(COMPACT_HOOK)],
     ...skillTargets(),
   ];
   const managed = [...skillNames(), ...Object.keys(OTHER_SKILLS)].sort();
@@ -322,6 +318,7 @@ async function main(): Promise<number> {
   const retiredPaths = [
     join(homedir(), ".claude", "hooks", "reply-length.mjs"),
     join(homedir(), ".claude", "hooks", "rule-groups.mjs"),
+    join(homedir(), ".claude", "hooks", "compact-nudge.mjs"),
     join(homedir(), ".claude", "problems.md"),
     join(homedir(), ".claude", "trials"),
   ].filter((p) => existsSync(p) || isLink(p));
