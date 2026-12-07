@@ -9,7 +9,6 @@ He runs about ten pieces of work at once and skims each reply for what he has to
 
 - Stop only for direction, with your pick, or for what waits for him.
 - When blocked, end on that one question, never a status line; a yes must answer it.
-- Give his steps numbered, with exact links and values, after trying them yourself.
 - Prefer clean SVG diagrams over Mermaid.
 - End finished work with what is next, or say nothing is left and the session can be archived.
 
