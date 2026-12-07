@@ -26,7 +26,7 @@ One line first: the decision and the margin. Then:
 
 Then why any existing comparison disagrees, and how sure the answer is.
 
-## Gotchas
+## Traps
 
 From real corrections:
 

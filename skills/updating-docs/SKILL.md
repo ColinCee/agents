@@ -59,7 +59,7 @@ When asked to update documents, end with this table, then one line on what was l
 | Where | Was | Now |
 |---|---|---|
 
-## Gotchas
+## Traps
 
 - One game's docs reached 17,000 words (a design doc restating code and data numbers, records full of history); one pass cut them to 6,000.
 - A design doc of ten sections of tables read as a wall; the user wanted the picture and five lines first, the detail one click away.

@@ -17,7 +17,7 @@ Agents add to the file that already holds related code, so files only grow. Rest
 - No import cycle at load time. If the project has no check for it, add one: a load-time cycle works or breaks depending on which module loads first.
 - Merge while nothing else is changing those files; a move conflicts with every open branch that touches them.
 
-## Gotchas
+## Traps
 
 - An agent told to "refactor toward better abstractions" moved test helpers that other tests import, and introduced a load-time import cycle; both passed its own test run and broke the next change.
 - A planned folder of three files was dropped: they imported back and forth with a bigger folder's files, so the split added a cycle and helped no reader. A folder earns its place when its files import each other more than they import the rest.

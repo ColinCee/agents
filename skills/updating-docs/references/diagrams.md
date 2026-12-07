@@ -6,7 +6,7 @@ An SVG laid out on a grid, in layers where the parts have levels, saved beside t
 - A new part means re-laying out the grid, not squeezing it into a gap.
 - Before showing it, render it and measure each label against its box (`getBBox` in a browser): a few pixels do not show by eye.
 
-## Gotchas
+## Traps
 
 - An architecture diagram in mermaid grew to twenty boxes and crossing arrows; the user called it a mess. Redrawn by hand in three layers with nine arrows, it read at a glance.
 - Boxes added one at a time, each squeezed into a gap, left the columns ragged; the user sent it back three times until the whole grid was re-laid out.

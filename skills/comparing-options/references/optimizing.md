@@ -26,7 +26,7 @@ A page, not a list of pull requests, that answers, with no number shown twice:
 
 One accent per meaning, each in a legend: grey for totals and others' share, green for saved, blue for time still ours, red only for worse. A waterfall answers the first two well.
 
-## Gotchas
+## Traps
 
 From real corrections:
 

@@ -10,7 +10,7 @@ The first split that comes to mind follows the file's headings, not who calls wh
 4. **Keep the design with fewer crossings, and drop any whose imports form a cycle at load time** (imports at module level or in a class body; one under `if TYPE_CHECKING:` or inside a function does not run at load). A cycle works or breaks depending on which module loads first. On a tie, keep the design whose modules a reader would look for by job.
 5. **Write a `Design:` section** in the pull request: each design in a line, its crossing count, the load-time import order of the kept one, and why the other lost. Reviewers check it against the code.
 
-## Gotchas
+## Traps
 
 - One shared module of types looked simplest. It had more crossings (67 against 59) and cycles at load time, because the shared types needed types from the modules that imported them.
 - A line cap moves code to random seams; the crossing count measures what callers must know.

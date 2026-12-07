@@ -14,7 +14,7 @@ A bug is fixed when the run that showed it passes and nothing of its kind is lef
 4. **Design the class away, then fix it.** Beyond a slip in one line, change the design or interface so the bug cannot be written instead of clamping, guarding or linting around it — for example, a separate type for incompatible behaviours, a value derived instead of two copies kept in step, or guessed timing replaced by an event. Only when no design removes the class, fix it in the shared code every case goes through, for every instance found. The test from step 1 stays. Where a lint rule, alert or invariant sweep would catch unknown bugs in the same blind spot, propose it rather than adding it unasked. Defer the root fix only when it would cross unrelated systems; then ship the workaround labelled as a patch and name the root fix as the next task.
 5. **Prove it with the cheapest run that could prove it wrong:** the run from step 1 passes, and fails again with the fix undone. Then look where the bug showed (the page, the device, the log) and check every symptom reported is gone. After three fixes that each fail, stop and report what each one showed: the design is in question, not the next guess.
 
-## Gotchas
+## Traps
 
 From real corrections:
 
