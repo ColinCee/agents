@@ -14,7 +14,7 @@ What a page must answer comes before how it looks; the rest keeps it quiet enoug
 
 ## Look
 
-- **What relates sits together:** a cause beside its result, a control beside what it changes.
+- **What relates sits together:** a cause beside its result, a control beside what it changes, and a label close to its value — never stretch a label and its number across a wide empty gap (use tight inline pills or a capped width instead).
 - **Minimal and technical,** on the component library the project already has: neutral colours, hairlines, small type, numbers in monospace.
 - **Text meets 4.5:1 contrast against every colour that can sit behind it;** where the background varies (art, sky, effects), give the text an outline in the opposite tone.
 - **Colour only for a result:** good, bad, unsure. Never for decoration, a category or emphasis.
