@@ -4,7 +4,7 @@ description: Puts what an agent learns in its one home in git (user rules, AGENT
 license: MIT
 ---
 
-What an agent learns goes in git, where every machine gets it, never in Claude Code's auto memory.
+What an agent learns goes in git, where every machine gets it, never in an agent's local auto-memory.
 
 ## Homes
 
@@ -16,14 +16,14 @@ What an agent learns goes in git, where every machine gets it, never in Claude C
 | Why one piece of code is the way it is, when the code cannot show it | A brief why-comment there, pointing to the overview section it serves |
 | A private fact about the user or their machines | Their private notes, never a public repository |
 | Findings to keep, a dropped idea | The project's document for it, made under `docs/` if there is none |
-| Status, open questions, next steps | The issue or pull request (`updating-docs`) |
+| Status, open bugs, open questions, next steps | The project's issue tracker or pull request (`updating-docs`), never a folder of bug files in git |
 
 ## Agent rules
 
-`AGENTS.md` (or `CLAUDE.md`) is read on every turn, so each line costs every task. Keep it short, and never let it grow one fix at a time.
+`AGENTS.md` is read on every turn, so each line costs every task. Keep it short, tool-agnostic, and never let it grow one fix at a time.
 
 - It holds a line on what the project is, one short checks command, a table of when to read which skill or document, and only the rules every change needs. The user's own always-loaded rules work the same way: a line goes there only when it holds for every task in every session; a procedure for one kind of work is a skill, with a row in their table.
-- A rule for one kind of work goes in a project skill (for Claude Code, `.claude/skills/<name>/SKILL.md`) or a document, with a row in that table.
+- A rule for one kind of work goes in a tool-agnostic project skill (`.agents/skills/<name>/SKILL.md`) or a document, linked directly from `AGENTS.md` so any agent can follow it without relying on tool-specific discovery. Never reference tool-specific paths or flags inside project rules or skills.
 - Each rule in the user's own always-loaded rules is one short sentence, as short as possible; detail goes in a skill.
 - A rule says what to do: no people's names, no dates of decisions, no history, and a reason only when it changes what an agent does. Git keeps the rest.
 - Adding a rule condenses the file: merge it with any rule it overlaps, and move what no longer applies to every change into a skill or document. Delete only what is wrong.
@@ -32,7 +32,8 @@ What an agent learns goes in git, where every machine gets it, never in Claude C
 
 A decision record (ADR) keeps only what code cannot: options that lost, so no one runs the comparison again, and the traps. A current design goes in the architecture overview (`updating-docs`).
 
-- Write or keep one only when an agent would likely propose a loser again, rechecking would take hours of runs or rests on the user's taste, and code and tests cannot show why; otherwise delete it, its traps moved into a comment in the code they govern. Agents never search pull requests, so a record never lives in one.
+- Write or keep an ADR only for durable dead ends where an agent would likely propose a loser again, rechecking would take hours or rests on the user's taste, and neither code, tests, nor a local comment can stop it. Otherwise delete it and put file-specific traps as why-comments at the top of the code file they govern.
+- Never use `docs/adr/` as a per-PR tuning or experiment log: balance tables, seed comparisons, and benchmarks that expire as the codebase changes belong in the pull request description.
 - Where: `docs/adr/<area>.md`, never numbered, so a deletion renumbers nothing, in the repository that owns it. One across repositories lives with the main system; the rest link to it.
 - Shape: one line on what was chosen, then "Lost, and why" (each option that lost, with the number that proves it) and "Traps" (what the code cannot show). No status, migration steps or history, and no timings or tables the code or tests hold. Evidence longer than a line goes in `docs/adr/<area>/`; raw data and harnesses stay out of the repository.
 - Editing: new evidence or a changed choice rewrites that area's record in place, never a new one beside it; records split across one area merge into one.

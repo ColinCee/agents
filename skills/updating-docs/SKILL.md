@@ -24,9 +24,11 @@ Anything else needs a reason the pull request states.
 
 Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone, or a code comment names a doc or record that is gone. lychee (`--offline --include-fragments`) covers links and anchors only and no maintained tool checks the rest, so write that part. No word cap: one made agents trim only what they touched and move words where it did not count. Trim every doc at once only when the user asks.
 
-- Discussion or a to-do list: the issue, pull request or conversation.
+- Discussion, open bugs, or a to-do list: the project's issue tracker (e.g. Linear or GitHub Issues) or pull request, never a folder of markdown bug files in git.
+- Per-PR tuning numbers, balance tables, and experiment logs: the pull request description, never git docs or ADRs.
 - One-time steps (a migration, a switch-over): a checklist in the pull request's description.
 - Steps an agent or a script can do: a script or the agent's job, not a runbook.
+- Keep project docs and skills tool-agnostic: use `AGENTS.md` and `.agents/skills/`, with no tool-specific folder paths or tool-specific flags.
 - No example file repeating a list the code holds, such as `.example` secret files when the deploy script renders the real ones and names every key.
 
 ## Documents
@@ -50,7 +52,7 @@ Readers scan. These defaults yield where the project's own documents differ.
 - **Headings are short nouns** ("Skills", "Tools"); none stands over a single unexplained item.
 - **A README is for people:** what it does, a picture of how the parts fit, a person's one start command, links to the docs; for settings and limits, point to the code.
 - **One copyable command per job.**
-- **Plain words:** no selling ("powerful", "simple"), no hedging, no bold lead-ins on sentences or bullets, no em dashes; titles of a few words.
+- **Plain, human-readable English:** write normal, clear sentences a person would actually skim; never compress five clauses into one cryptic semicolon-chained line to save words. No selling ("powerful", "simple"), no hedging; keep titles to a few words.
 
 ## The report
 
