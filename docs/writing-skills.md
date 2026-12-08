@@ -1,6 +1,6 @@
 # Writing a skill
 
-How to add, write and change a skill in this repository. `npm run validate` checks, among others, the frontmatter fields and limits, `license: MIT`, the name and folder, `Use when` in the description, the README listing, links, that every file is named in `SKILL.md`, body length, install steps, script imports and `--help`, the skill folder layout with no TypeScript in it, "Not yet tried" in the README for a skill with no results, `--apply` in a script that writes, and user-folder paths in tracked files; this page holds the rest. Repository layout and checks: [AGENTS.md](../AGENTS.md).
+How to add, write and change a skill in this repository. `npm run validate` checks the mechanical rules in `tools/validate.ts`; this page holds the rest. Repository layout and checks: [AGENTS.md](../AGENTS.md).
 
 ## What earns a place
 
@@ -9,11 +9,11 @@ Fewer skills is better. Every installed skill's description costs context, a loa
 0. **No good one exists already.** Search [skills.sh](https://skills.sh) first. A skill of someone else's that does the job goes in the list in `README.md`, with its install command, and is not copied here.
 1. **It came from real work.** The same steps or the same corrections turned up in at least three sessions. A skill written from general knowledge says what the agent already knows.
 2. **The agent does worse without it.** Run the task with no skill first. If the result is already good, there is nothing to add. What "worse" means depends on the kind of skill:
-   - A **fix** is loaded by the agent when its description matches, and stops a mistake (`writing-comments`). Worse: the agent makes the mistake.
+   - A **fix** is loaded by the agent when its description matches, and stops a mistake (`fixing-bugs`). Worse: the agent makes the mistake.
    - A **command** is asked for by name, and stands for a whole process the user would otherwise type out. It carries `disable-model-invocation: true`, so it loads only when named and its description costs nothing otherwise. Worse: the same words without the skill leave out steps the process promises, or do them differently from run to run. A skill a scheduled task must load is not a command: the flag stops the unattended run from loading it.
 3. **It is one job.** Like a function: narrow enough that its description says exactly when to use it, wide enough that one task does not need three skills.
 4. **It is generic.** Nothing in it depends on the author's projects, machine, accounts or one agent's tools. What differs per project is read from that project (its `AGENTS.md`, `README.md`, config), not written into the skill.
-5. **It was tried.** The same real task, run with the skill and without it, beats it by more than chance, or is cheaper for the same result; or it is a command the author tries by hand, said in its results. How: [AGENTS.md](../AGENTS.md), Trying a skill.
+5. **It was tried.** Run the same real task with and without the skill on a current model before keeping it, and put any comparison numbers in the pull request description.
 
 ## Skill folder
 
@@ -23,7 +23,7 @@ skills/<name>/
   scripts/        code the agent runs
   references/     text the agent reads only when SKILL.md says to
   assets/         templates and other files used in the output
-  evals/          test cases: `claude plugin eval skills/<name>` runs each with and without the skill
+  evals/          optional test cases
 ```
 
 ## SKILL.md

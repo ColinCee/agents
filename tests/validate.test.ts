@@ -37,7 +37,7 @@ function errors(own = NOBODY): string[] {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "validate-"));
-  write(join(root, "README.md"), "| [sample](skills/sample/SKILL.md) | Not yet tried. |");
+  write(join(root, "README.md"), "| [sample](skills/sample/SKILL.md) | Samples. |");
   write(join(root, "skills/sample/SKILL.md"), SKILL);
   write(join(root, "skills/sample/scripts/run.mjs"), SCRIPT);
   write(join(root, "src/skills/sample/scripts/run.mts"), SCRIPT);
@@ -102,11 +102,16 @@ test("TypeScript source in a skill is refused", () => {
   expect(errors().join("\n")).toMatch(/helper\.ts: source ships with the skill/);
 });
 
-test("a skill with no results must say it is not yet tried", () => {
-  write(join(root, "README.md"), "| [sample](skills/sample/SKILL.md) | Samples. |");
-  expect(errors().join("\n")).toMatch(/sample has no bench\/sample\/README\.md/);
-  write(join(root, "bench/sample/README.md"), "results");
-  expect(errors()).toEqual([]);
+test("a doc or skill referencing an unknown skill is refused", () => {
+  write(join(root, "docs/guide.md"), "See (`checking-nothing`) and:\n```\n(`ignored-thing`)\n```\n");
+  write(
+    join(root, "home/AGENTS.md"),
+    "## When you need it\n\n| When | Read |\n|---|---|\n| Sampling | `sample` |\n| Missing | `gone-skill` |\n",
+  );
+  expect(errors()).toEqual([
+    "docs/guide.md: references unknown skill `checking-nothing` (not in skills/)",
+    "home/AGENTS.md: references unknown skill `gone-skill` (not in skills/)",
+  ]);
 });
 
 test("a script that writes files needs --apply", () => {

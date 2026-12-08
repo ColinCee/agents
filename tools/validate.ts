@@ -59,11 +59,12 @@ const NODE_VERSION = /Node (\d+)/;
 const IMPORTS = /(?:^|\n)\s*(?:import|export)[^"'`;]*?from\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g;
 const CACHES = new Set(["__pycache__", ".ruff_cache", ".pytest_cache", "node_modules"]);
 // What a skill folder may hold; anything else would ship with it, since `npx skills add` copies the whole folder.
-// evals/ is where `claude plugin eval` looks for a skill's test cases.
+// evals/ holds optional skill test cases.
 const SKILL_PARTS = new Set(["SKILL.md", "scripts", "references", "assets", "evals"]);
 const TYPESCRIPT = /\.(ts|mts|cts|tsx)$/;
 const WRITES = /\b(writeFile|appendFile|rm|rmdir|unlink|rename|mkdir|cp|copyFile|createWriteStream)(Sync)?\(/;
-const UNTRIED = /not yet tried/i;
+const SKILL_REF = /\(`([a-z]+ing-[a-z-]+)`(?=[);,])/g;
+const ROUTING_SKILL = /^\|\s*[^|]+\|\s*`([a-z0-9-]+)`\s*\|$/;
 // The flag as code reads it (a string or a parseArgs option), so a comment naming it does not count.
 const APPLY_FLAG = /["'`]--apply["'`]|\bapply\s*:\s*\{/;
 
@@ -255,15 +256,25 @@ function checkLayout(skill: string, report: Report): void {
       );
 }
 
-/** The README row of a skill with no results in bench/ says it is not yet tried. */
-function checkTried(root: string, name: string, readme: string, report: Report): void {
-  if (existsSync(join(root, "bench", name, "README.md"))) return;
-  const row = readme.split(/\r?\n/).find((line) => line.includes(`skills/${name}/SKILL.md`));
-  if (row && !UNTRIED.test(row) && !row.includes("](bench/"))
-    report.error(
-      "README.md",
-      `${name} has no bench/${name}/README.md; say "Not yet tried" in its row, or link its results`,
-    );
+/** Every parenthesized skill reference in docs/ or skills/, and every row in home/AGENTS.md's routing table, names a
+ * skill that exists under skills/. */
+function checkSkillRefs(root: string, skillNames: Set<string>, report: Report): void {
+  const stripFences = (text: string) => text.replace(/^(```|~~~)[\s\S]*?^\1/gm, "");
+  for (const folder of ["docs", "skills"])
+    for (const path of files(join(root, folder))) {
+      if (!path.endsWith(".md")) continue;
+      const where = posix(relative(root, path));
+      for (const [, ref] of stripFences(read(path)).matchAll(SKILL_REF))
+        if (ref && !skillNames.has(ref)) report.error(where, `references unknown skill \`${ref}\` (not in skills/)`);
+    }
+  const homeAgents = join(root, "home", "AGENTS.md");
+  if (!existsSync(homeAgents)) return;
+  const routing = (read(homeAgents).split(/^## When you need it\s*$/m)[1] ?? "").split(/^## /m)[0] ?? "";
+  for (const line of routing.split(/\r?\n/)) {
+    const ref = ROUTING_SKILL.exec(line.trim())?.[1];
+    if (ref && !skillNames.has(ref))
+      report.error("home/AGENTS.md", `references unknown skill \`${ref}\` (not in skills/)`);
+  }
 }
 
 /** No tracked file holds a path in a user folder, nor this machine's home folder or git email: the repository is
@@ -395,6 +406,7 @@ export function check(root: string, own = ownIdentifiers(root)): Report {
   const skills = listed.filter((n) => !n.startsWith(".") && isDir(join(home, n))).map((n) => join(home, n));
   if (!skills.length) report.error("skills/", "no skill folders found");
   const readme = existsSync(join(root, "README.md")) ? read(join(root, "README.md")) : "";
+  const skillNames = new Set(skills.map((skill) => skill.split(/[\\/]/).at(-1) ?? ""));
   for (const skill of skills) {
     const name = skill.split(/[\\/]/).at(-1) ?? "";
     if (!existsSync(join(skill, "SKILL.md"))) {
@@ -409,8 +421,8 @@ export function check(root: string, own = ownIdentifiers(root)): Report {
     checkScripts(root, skill, fields, report);
     if (!readme.includes(`skills/${name}/SKILL.md`))
       report.error("README.md", `does not list ${name}; add a row to the table of skills`);
-    else checkTried(root, name, readme, report);
   }
+  checkSkillRefs(root, skillNames, report);
   checkRules(root, report);
   checkPrivate(root, own, report);
   return report;
