@@ -27,7 +27,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Fix what a failing check catches; never loosen the check to pass.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
 - Logic is typed and tested; a shell script only calls one program.
-- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md`, no `CLAUDE.md`.
+- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md` and `.agents/skills/`, no `CLAUDE.md` or tool-specific paths.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Commit only the paths you changed, with `git commit -- <paths>`.
 - Ship each change by pull request after checks pass.
