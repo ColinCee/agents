@@ -16,7 +16,7 @@ What an agent learns goes in git, where every machine gets it, never in an agent
 | Why one piece of code is the way it is, when the code cannot show it | A brief why-comment there, pointing to the overview section it serves |
 | A private fact about the user or their machines | Their private notes, never a public repository |
 | Findings to keep, a dropped idea | The project's document for it, made under `docs/` if there is none |
-| Status, open bugs, open questions, next steps | The project's issue tracker or pull request (`updating-docs`), never a folder of bug files in git |
+| Status, open bugs, open questions, next steps | The project's issue tracker or pull request (`updating-docs`) |
 
 ## Agent rules
 
