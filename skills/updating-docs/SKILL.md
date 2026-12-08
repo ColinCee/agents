@@ -24,7 +24,7 @@ Anything else needs a reason the pull request states.
 
 Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone, or a code comment names a doc or record that is gone. lychee (`--offline --include-fragments`) covers links and anchors only and no maintained tool checks the rest, so write that part. No word cap: one made agents trim only what they touched and move words where it did not count. Trim every doc at once only when the user asks.
 
-- Discussion, open bugs, or a to-do list: the project's issue tracker (e.g. Linear or GitHub Issues) or pull request, never a folder of markdown bug files in git.
+- Discussion, open bugs, or a to-do list: the project's issue tracker (e.g. Linear or GitHub Issues) or pull request.
 - Per-PR tuning numbers, balance tables, and experiment logs: the pull request description, never git docs or ADRs.
 - One-time steps (a migration, a switch-over): a checklist in the pull request's description.
 - Steps an agent or a script can do: a script or the agent's job, not a runbook.
