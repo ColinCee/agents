@@ -37,9 +37,9 @@ function errors(own = NOBODY): string[] {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "validate-"));
-  write(join(root, "README.md"), "| [sample](skills/sample/SKILL.md) | Samples. |");
-  write(join(root, "skills/sample/SKILL.md"), SKILL);
-  write(join(root, "skills/sample/scripts/run.mjs"), SCRIPT);
+  write(join(root, "README.md"), "| [sample](.agents/skills/sample/SKILL.md) | Samples. |");
+  write(join(root, ".agents/skills/sample/SKILL.md"), SKILL);
+  write(join(root, ".agents/skills/sample/scripts/run.mjs"), SCRIPT);
   write(join(root, "src/skills/sample/scripts/run.mts"), SCRIPT);
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -49,7 +49,7 @@ test("a skill that keeps the rules passes", () => {
 });
 
 test("a Python script is refused", () => {
-  write(join(root, "skills/sample/scripts/old.py"), "print('hi')\n");
+  write(join(root, ".agents/skills/sample/scripts/old.py"), "print('hi')\n");
   expect(errors().join("\n")).toMatch(/compiled from TypeScript/);
 });
 
@@ -60,13 +60,13 @@ test("a shipped script needs its source in src/", () => {
 
 test("a script that imports a package is refused", () => {
   const withPackage = SCRIPT.replace('import { argv } from "node:process";', 'import { argv } from "yargs";');
-  write(join(root, "skills/sample/scripts/run.mjs"), withPackage);
+  write(join(root, ".agents/skills/sample/scripts/run.mjs"), withPackage);
   expect(errors().join("\n")).toMatch(/imports yargs/);
 });
 
 test("scripts need Node in compatibility", () => {
   write(
-    join(root, "skills/sample/SKILL.md"),
+    join(root, ".agents/skills/sample/SKILL.md"),
     SKILL.replace("Requires Node 22 or later.", "Requires Python 3.11 or later."),
   );
   expect(errors().join("\n")).toMatch(/must say `Node 22 or later`/);
@@ -78,27 +78,27 @@ test("a skill missing from the README is reported", () => {
 });
 
 test("a description that YAML would read as a second mapping is refused", () => {
-  write(join(root, "skills/sample/SKILL.md"), SKILL.replace("Samples things.", "Samples things: quickly."));
+  write(join(root, ".agents/skills/sample/SKILL.md"), SKILL.replace("Samples things.", "Samples things: quickly."));
   expect(errors().join("\n")).toMatch(/a YAML parser will refuse it/);
 });
 
 test("a nested skill folder is refused", () => {
-  write(join(root, "skills/sample/inner/SKILL.md"), SKILL);
+  write(join(root, ".agents/skills/sample/inner/SKILL.md"), SKILL);
   expect(errors().join("\n")).toMatch(/sample\/inner: a skill folder holds only/);
 });
 
-test("a stray file under skills/ is refused", () => {
-  write(join(root, "skills/notes.md"), "notes");
-  expect(errors().join("\n")).toMatch(/skills\/notes\.md: only skill folders/);
+test("a stray file under .agents/skills/ is refused", () => {
+  write(join(root, ".agents/skills/notes.md"), "notes");
+  expect(errors().join("\n")).toMatch(/\.agents\/skills\/notes\.md: only skill folders/);
 });
 
 test("a dotfile in a skill folder is allowed", () => {
-  write(join(root, "skills/sample/.gitkeep"), "");
+  write(join(root, ".agents/skills/sample/.gitkeep"), "");
   expect(errors()).toEqual([]);
 });
 
 test("TypeScript source in a skill is refused", () => {
-  write(join(root, "skills/sample/references/helper.ts"), "export {};\n");
+  write(join(root, ".agents/skills/sample/references/helper.ts"), "export {};\n");
   expect(errors().join("\n")).toMatch(/helper\.ts: source ships with the skill/);
 });
 
@@ -109,18 +109,18 @@ test("a doc or skill referencing an unknown skill is refused", () => {
     "## When you need it\n\n| When | Read |\n|---|---|\n| Sampling | `sample` |\n| Missing | `gone-skill` |\n",
   );
   expect(errors()).toEqual([
-    "docs/guide.md: references unknown skill `checking-nothing` (not in skills/)",
-    "home/AGENTS.md: references unknown skill `gone-skill` (not in skills/)",
+    "docs/guide.md: references unknown skill `checking-nothing` (not in .agents/skills/)",
+    "home/AGENTS.md: references unknown skill `gone-skill` (not in .agents/skills/)",
   ]);
 });
 
 test("a script that writes files needs --apply", () => {
   // Only --help runs here, and it exits before the write.
   const writing = `${SCRIPT}import { writeFileSync } from "node:fs";\nif (argv.includes("--help")) process.exit(0);\nwriteFileSync("out.txt", "x"); // --apply\n`;
-  write(join(root, "skills/sample/scripts/run.mjs"), writing);
+  write(join(root, ".agents/skills/sample/scripts/run.mjs"), writing);
   expect(errors().join("\n")).toMatch(/writes files with no --apply flag/);
   write(
-    join(root, "skills/sample/scripts/run.mjs"),
+    join(root, ".agents/skills/sample/scripts/run.mjs"),
     writing.replace("writeFileSync(", 'if (argv.includes("--apply")) writeFileSync('),
   );
   expect(errors()).toEqual([]);

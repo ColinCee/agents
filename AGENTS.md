@@ -10,7 +10,7 @@ The repository is public: no paths, names or accounts of the author's in any fil
 
 ## Layout
 
-- `skills/<name>/`: one folder per skill, deleted when a try shows it does not help.
+- `.agents/skills/<name>/`: one folder per skill, deleted when a try shows it does not help.
 - **Two levels.** A checklist skill may name a focused skill for a step (`updating-docs`), with one line saying what to do when that skill is not installed. A focused skill does one job and never needs another.
 - `tools/*.ts` are the repository's own tools (validate, install), run with `tsx` through `npm run`; `tests/` their tests.
 - `home/AGENTS.md`, `home/local.md`, `home/claude.md`, `home/antigravity.md`, `home/plugins.json`, and `home/hooks/` are the author's own user-level instructions, plugins and safety hooks. `npm run install-home -- --apply` installs all of them (`--cloud`: skips `local.md`, for cloud environments).

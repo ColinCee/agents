@@ -36,7 +36,7 @@ const PLUGINS = join(HOME, "plugins.json");
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
 // Claude Code reads ~/.claude/CLAUDE.md, never ~/.claude/AGENTS.md; a relative import resolves beside the file.
 const IMPORT = Buffer.from("@AGENTS.md\n");
-const SKILLS = resolve(HOME, "..", "skills");
+const SKILLS = resolve(HOME, "..", ".agents", "skills");
 const OTHER_SKILLS: Record<string, string> = {
   "controlling-home-assistant":
     "https://raw.githubusercontent.com/ColinCee/homelab/main/.github/skills/controlling-home-assistant/SKILL.md",

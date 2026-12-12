@@ -81,11 +81,11 @@ test("removes retired trials, problems.md, rule-groups.mjs, asd-ste100, and find
 test("installs every skill, and reports an installed copy that was edited by hand", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   install(home, "--apply");
-  const repoSkills = resolve(import.meta.dirname, "..", "skills");
+  const repoSkills = resolve(import.meta.dirname, "..", ".agents", "skills");
   expect(readdirSync(join(home, ".claude", "skills")).sort()).toEqual(readdirSync(repoSkills).sort());
   const skill = join(home, ".claude", "skills", "shipping-prs", "SKILL.md");
   expect(readFileSync(skill, "utf8")).toBe(
-    readFileSync(resolve(import.meta.dirname, "..", "skills", "shipping-prs", "SKILL.md"), "utf8"),
+    readFileSync(resolve(import.meta.dirname, "..", ".agents", "skills", "shipping-prs", "SKILL.md"), "utf8"),
   );
   writeFileSync(skill, "a fix made in the installed copy\n");
   expect(() => install(home)).toThrow(); // exit 1: something differs
