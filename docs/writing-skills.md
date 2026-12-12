@@ -18,7 +18,7 @@ Fewer skills is better. Every installed skill's description costs context, a loa
 ## Skill folder
 
 ```
-skills/<name>/
+.agents/skills/<name>/
   SKILL.md        required
   scripts/        code the agent runs
   references/     text the agent reads only when SKILL.md says to

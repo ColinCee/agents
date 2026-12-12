@@ -245,7 +245,7 @@ function checkLayout(skill: string, report: Report): void {
     if (!SKILL_PARTS.has(entry) || isFolder === (entry === "SKILL.md"))
       report.error(
         `${name}/${entry}`,
-        "a skill folder holds only SKILL.md, scripts/, references/, assets/ and evals/; skills sit flat under skills/",
+        "a skill folder holds only SKILL.md, scripts/, references/, assets/ and evals/; skills sit flat under .agents/skills/",
       );
   }
   for (const path of files(skill))
@@ -256,16 +256,17 @@ function checkLayout(skill: string, report: Report): void {
       );
 }
 
-/** Every parenthesized skill reference in docs/ or skills/, and every row in home/AGENTS.md's routing table, names a
- * skill that exists under skills/. */
+/** Every parenthesized skill reference in docs/ or .agents/skills/, and every row in home/AGENTS.md's routing table, names a
+ * skill that exists under .agents/skills/. */
 function checkSkillRefs(root: string, skillNames: Set<string>, report: Report): void {
   const stripFences = (text: string) => text.replace(/^(```|~~~)[\s\S]*?^\1/gm, "");
-  for (const folder of ["docs", "skills"])
+  for (const folder of ["docs", ".agents/skills"])
     for (const path of files(join(root, folder))) {
       if (!path.endsWith(".md")) continue;
       const where = posix(relative(root, path));
       for (const [, ref] of stripFences(read(path)).matchAll(SKILL_REF))
-        if (ref && !skillNames.has(ref)) report.error(where, `references unknown skill \`${ref}\` (not in skills/)`);
+        if (ref && !skillNames.has(ref))
+          report.error(where, `references unknown skill \`${ref}\` (not in .agents/skills/)`);
     }
   const homeAgents = join(root, "home", "AGENTS.md");
   if (!existsSync(homeAgents)) return;
@@ -273,7 +274,7 @@ function checkSkillRefs(root: string, skillNames: Set<string>, report: Report): 
   for (const line of routing.split(/\r?\n/)) {
     const ref = ROUTING_SKILL.exec(line.trim())?.[1];
     if (ref && !skillNames.has(ref))
-      report.error("home/AGENTS.md", `references unknown skill \`${ref}\` (not in skills/)`);
+      report.error("home/AGENTS.md", `references unknown skill \`${ref}\` (not in .agents/skills/)`);
   }
 }
 
@@ -316,12 +317,7 @@ function checkScripts(root: string, skill: string, fields: Fields, report: Repor
       report.error(at, "scripts are JavaScript compiled from TypeScript in src/skills/ (.mts to .mjs)");
       continue;
     }
-    const source = join(
-      root,
-      "src",
-      posix(relative(join(root), skill)).replace(/^skills\//, "skills/"),
-      rel.replace(/\.mjs$/, ".mts"),
-    );
+    const source = join(root, "src", "skills", name, rel.replace(/\.mjs$/, ".mts"));
     if (!existsSync(source))
       report.error(at, `has no source at ${posix(relative(root, source))}; write the .mts there and build`);
     const text = read(path);
@@ -399,12 +395,13 @@ function ownIdentifiers(root: string): { home: string; email: string } {
 
 export function check(root: string, own = ownIdentifiers(root)): Report {
   const report = new Report();
-  const home = join(root, "skills");
+  const home = join(root, ".agents", "skills");
   const listed = isDir(home) ? readdirSync(home).sort() : [];
   for (const n of listed)
-    if (!n.startsWith(".") && !isDir(join(home, n))) report.error(`skills/${n}`, "only skill folders go in skills/");
+    if (!n.startsWith(".") && !isDir(join(home, n)))
+      report.error(`.agents/skills/${n}`, "only skill folders go in .agents/skills/");
   const skills = listed.filter((n) => !n.startsWith(".") && isDir(join(home, n))).map((n) => join(home, n));
-  if (!skills.length) report.error("skills/", "no skill folders found");
+  if (!skills.length) report.error(".agents/skills/", "no skill folders found");
   const readme = existsSync(join(root, "README.md")) ? read(join(root, "README.md")) : "";
   const skillNames = new Set(skills.map((skill) => skill.split(/[\\/]/).at(-1) ?? ""));
   for (const skill of skills) {
@@ -419,7 +416,7 @@ export function check(root: string, own = ownIdentifiers(root)): Report {
     checkFrontmatter(skill, fields, report);
     checkText(skill, body, report);
     checkScripts(root, skill, fields, report);
-    if (!readme.includes(`skills/${name}/SKILL.md`))
+    if (!readme.includes(`.agents/skills/${name}/SKILL.md`))
       report.error("README.md", `does not list ${name}; add a row to the table of skills`);
   }
   checkSkillRefs(root, skillNames, report);
