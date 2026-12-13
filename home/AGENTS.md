@@ -14,6 +14,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 | Investigating or fixing a bug | `fixing-bugs` |
 | Writing rules, skills or decision records | `recording-learnings` |
 | Reviewing past agent sessions | `reviewing-sessions` |
+| Changing Linear views, boards or workflow statuses | `configuring-linear` |
 
 ## Doing the work
 

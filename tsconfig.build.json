@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": false,
     "rootDir": "src/skills",
-    "outDir": "skills",
+    "outDir": ".agents/skills",
     "newLine": "lf",
     "removeComments": false
   },
