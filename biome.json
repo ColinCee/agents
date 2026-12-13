@@ -9,7 +9,7 @@
       "mods/**",
       "*.json",
       "!package-lock.json",
-      "!skills/**/*.mjs",
+      "!.agents/skills/**/*.mjs",
       "!mods/**/.claude-plugin/types"
     ]
   },

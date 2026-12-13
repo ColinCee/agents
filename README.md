@@ -15,6 +15,7 @@ Codex and Antigravity discover project skills in `.agents/skills/` when opened i
 | [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a pull request from opened to merged: tests, proportional review, every comment resolved, then the merge. |
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug at its cause: reproduces it first, designs the class of bug away, and verifies where it showed. |
+| [configuring-linear](.agents/skills/configuring-linear/SKILL.md) | by itself | Configures Linear workspace views, board layouts and workflow statuses over GraphQL (mutations dry-run without `--apply`). |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
 
