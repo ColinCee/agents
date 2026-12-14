@@ -16,13 +16,10 @@ const expandHome = (p) => String(p).replace(/^~(?=[\\/]|$)/, homedir());
 
 let fromRepo = [];
 try {
-  fromRepo.push(...JSON.parse(readFileSync(`${homedir()}/.claude/hooks/installed-skills.json`, "utf8")));
-} catch {}
-try {
   const lock = JSON.parse(readFileSync(`${homedir()}/.agents/.skill-lock.json`, "utf8"));
-  fromRepo.push(...Object.keys(lock.skills ?? {}).filter((name) => lock.skills[name]?.source === "ColinCee/agents"));
+  const ours = Object.keys(lock.skills ?? {}).filter((name) => lock.skills[name]?.source?.startsWith("ColinCee/"));
+  fromRepo = ours.flatMap((name) => [".claude", ".agents"].map((root) => `${root}/skills/${name.toLowerCase()}/`));
 } catch {}
-fromRepo = fromRepo.map((name) => `.claude/skills/${String(name).toLowerCase()}/`);
 const installed = [
   ...fromRepo,
   ".claude/hooks/require-skill.mjs",
@@ -215,6 +212,6 @@ if (isShell) {
   }
 } else if (installed)
   refuse(
-    "This file is an installed copy and the next install overwrites it. Change it in its repo (skills, rules and hooks: the agents repo, https://github.com/ColinCee/agents), merge, then run `npm run install-home -- --apply` there.",
+    "This file is an installed copy and the next install overwrites it. Change it in its repo (skills, rules and hooks: the agents repo or homelab, https://github.com/ColinCee/agents), merge, then run `npm run install-home -- --apply` there, or `npm run install-skills` for a skill.",
   );
 allow();
