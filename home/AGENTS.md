@@ -7,6 +7,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 | When | Read |
 |---|---|
 | Designing or changing a page, screen or chart | `designing-interfaces` |
+| Drawing diagrams or whiteboarding in Excalidraw | `updating-docs` → `references/diagrams.md` |
 | Adding, moving or splitting files | `placing-code` |
 | Writing or changing docs | `updating-docs` |
 | Measuring, comparing or speeding things up | `comparing-options` |
@@ -44,4 +45,3 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Give no time estimates.
 - While he reviews a visual look, show each version uncommitted and ship only after his OK.
 - End finished work with a standalone summary and what is next, or say it can be archived.
-- Prefer clean SVG diagrams over Mermaid.
