@@ -1,6 +1,6 @@
 ---
 name: whiteboarding
-description: Sketches and reviews system architecture on a shared Excalidraw board. Use when whiteboarding, drawing a system design or practising a design interview on a canvas.
+description: Sketches and reviews system architecture on a shared Excalidraw board. Use when whiteboarding, drawing in Excalidraw or practising a design interview on a canvas.
 license: MIT
 compatibility: Local boards require Node 20 or later and npm.
 ---

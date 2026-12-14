@@ -1,6 +1,6 @@
 ---
 name: updating-docs
-description: Keeps documentation accurate, concise and easy to scan. Use when writing or revising docs, runbooks, example files or posts, or when documented behaviour changes.
+description: Keeps documentation accurate, concise and easy to scan. Use when writing or revising docs, runbooks, example files or posts, drawing static SVG diagrams or changing documented behaviour.
 license: MIT
 ---
 
