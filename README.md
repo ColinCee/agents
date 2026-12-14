@@ -4,7 +4,7 @@ Skills, instructions, hooks and plugins for coding agents.
 
 ## Skills
 
-Codex and Antigravity discover project skills in `.agents/skills/` when opened in this checkout. The home installer refreshes the Claude Code copies from the same source when run with `--apply`. Avoid installing a second copy at user scope if you only use these skills in this checkout.
+Edit skills in `.agents/skills/` in this repository. For use across projects, run `npm run install-home -- --apply` after updates. It installs the same files under `~/.agents/skills/` for Codex and `~/.claude/skills/` for Claude Code. Antigravity reads the Claude directory. Running without `--apply` reports drift in both locations.
 
 | Skill | Loads | What it does |
 |---|---|---|

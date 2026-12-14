@@ -84,17 +84,17 @@ const skillNames = (): string[] =>
 
 const isEval = (f: string): boolean => f.split(/[\\/]/)[0] === "evals";
 
-function skillTargets(): [string, Buffer][] {
+function skillTargets(root: string): [string, Buffer][] {
   return skillNames().flatMap((name) =>
     files(join(SKILLS, name))
       .filter((f) => !isEval(f))
-      .map((f): [string, Buffer] => [
-        join(homedir(), ".claude", "skills", name, f),
-        readFileSync(join(SKILLS, name, f)),
-      ]),
+      .map((f): [string, Buffer] => [join(root, name, f), readFileSync(join(SKILLS, name, f))]),
   );
 }
 
+const SHARED_SKILLS = join(homedir(), ".agents", "skills");
+const CLAUDE_SKILLS = join(homedir(), ".claude", "skills");
+const SHARED_LIST = join(homedir(), ".agents", "installed-skills.json");
 const LIST = join(homedir(), ".claude", "hooks", "installed-skills.json");
 function readJson(path: string): unknown {
   try {
@@ -103,17 +103,17 @@ function readJson(path: string): unknown {
     return undefined;
   }
 }
-function lockedFromRepo(): string[] {
+function skillSources(): Map<string, string | undefined> {
   const lock =
     (
       readJson(join(homedir(), ".agents", ".skill-lock.json")) as
         | { skills?: Record<string, { source?: string }> }
         | undefined
     )?.skills ?? {};
-  return Object.keys(lock).filter((name) => lock[name]?.source === "ColinCee/agents");
+  return new Map(Object.entries(lock).map(([name, skill]) => [name.toLowerCase(), skill?.source]));
 }
-function listedBefore(): string[] {
-  const listed = readJson(LIST);
+function listedBefore(path: string): string[] {
+  const listed = readJson(path);
   return Array.isArray(listed) ? listed.map(String) : [];
 }
 
@@ -198,7 +198,7 @@ function geminiSkillsTarget(): [string, Buffer] {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("expected a JSON object");
   const config = parsed as Record<string, unknown>;
   const entries: { path?: string; exclude?: string[] }[] = Array.isArray(config.entries) ? config.entries : [];
-  const claudeSkills = join(homedir(), ".claude", "skills");
+  const claudeSkills = CLAUDE_SKILLS;
   const entry = { path: claudeSkills, exclude: [".trash", "synced"] };
   const target = normalPath(claudeSkills);
   const at = entries.findIndex((e) => typeof e?.path === "string" && normalPath(e.path) === target);
@@ -210,9 +210,9 @@ function geminiSkillsTarget(): [string, Buffer] {
 
 function keep(path: string): string {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-  const skills = join(homedir(), ".claude", "skills");
-  const backup = path.startsWith(skills)
-    ? join(homedir(), ".claude", "skills-replaced", `${relative(skills, path)}.${stamp}.bak`)
+  const skills = [CLAUDE_SKILLS, SHARED_SKILLS].find((root) => path.startsWith(join(root, "/")));
+  const backup = skills
+    ? join(dirname(skills), "skills-replaced", `${relative(skills, path)}.${stamp}.bak`)
     : `${path}.${stamp}.bak`;
   mkdirSync(dirname(backup), { recursive: true });
   copyFileSync(path, backup);
@@ -259,9 +259,12 @@ async function main(): Promise<number> {
     [join(homedir(), ".codex", "AGENTS.md"), baseText],
     [join(homedir(), ".gemini", "AGENTS.md"), geminiText],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
-    ...skillTargets(),
+    ...skillTargets(CLAUDE_SKILLS),
   ];
-  const managed = [...skillNames(), ...Object.keys(OTHER_SKILLS)].sort();
+  const shared = skillNames().sort();
+  const managed = [...shared, ...Object.keys(OTHER_SKILLS)].sort();
+  targets.push([SHARED_LIST, Buffer.from(`${JSON.stringify(shared, null, 2)}\n`)]);
+  targets.push(...skillTargets(SHARED_SKILLS));
   targets.push([LIST, Buffer.from(`${JSON.stringify(managed, null, 2)}\n`)]);
   const other = await otherSkillTargets();
   targets.push(...other.targets);
@@ -288,7 +291,6 @@ async function main(): Promise<number> {
     );
     return 2;
   }
-  const skills = join(homedir(), ".claude", "skills");
   const isLink = (path: string): boolean => {
     try {
       return lstatSync(path).isSymbolicLink();
@@ -297,23 +299,40 @@ async function main(): Promise<number> {
     }
   };
   const linked = (path: string): string | undefined => {
-    if (!path.startsWith(skills)) return undefined;
-    const folder = join(skills, relative(skills, path).split(/[\\/]/)[0] ?? "");
-    return isLink(folder) ? folder : undefined;
+    const root = [CLAUDE_SKILLS, SHARED_SKILLS].find((dir) => path.startsWith(join(dir, "/")));
+    if (!root) return undefined;
+    let folder = root;
+    for (const name of relative(root, dirname(path)).split(/[\\/]/)) {
+      folder = join(folder, name);
+      if (isLink(folder)) return folder;
+    }
+    return undefined;
   };
-  const stale = targets.filter(([path, want]) => linked(path) || !existsSync(path) || !readFileSync(path).equals(want));
   const plainName = (name: string) => /^[a-z0-9][\w.-]*$/.test(name);
-  const keepNames = new Set(managed.map((name) => name.toLowerCase()));
-  const locked = [...new Set(lockedFromRepo().map((name) => name.toLowerCase()))].filter(plainName);
-  const claudeGone = [...new Set([...listedBefore(), ...locked].map((name) => name.toLowerCase()))].filter(
-    (name) => plainName(name) && !keepNames.has(name),
-  );
-  const agentsSkills = join(homedir(), ".agents", "skills");
+  const sources = skillSources();
+  const previous = (list: string, legacy: string) => {
+    const names = new Set([legacy, ...listedBefore(list)].map((name) => name.toLowerCase()).filter(plainName));
+    // A newer install from another source supersedes our last manifest.
+    for (const [name, source] of sources) {
+      if (source === "ColinCee/agents" && plainName(name)) names.add(name);
+      else names.delete(name);
+    }
+    return names;
+  };
+  const owned = previous(SHARED_LIST, "find-skills");
+  for (const name of shared) {
+    const folder = join(SHARED_SKILLS, name);
+    if (!owned.has(name) && (existsSync(folder) || isLink(folder))) {
+      console.error(`Already installed by another source: ${folder}. Move it aside before installing.`);
+      return 2;
+    }
+  }
+  const stale = targets.filter(([path, want]) => linked(path) || !existsSync(path) || !readFileSync(path).equals(want));
+  const retired = (root: string, before: Set<string>, current: string[]) =>
+    [...before].filter((name) => !current.includes(name)).map((name) => ({ root, folder: join(root, name) }));
   const gone = [
-    ...claudeGone.map((name) => ({ root: skills, folder: join(skills, name) })),
-    ...locked.map((name) => ({ root: agentsSkills, folder: join(agentsSkills, name) })),
-    { root: skills, folder: join(skills, "asd-ste100") },
-    { root: agentsSkills, folder: join(agentsSkills, "find-skills") },
+    ...retired(CLAUDE_SKILLS, previous(LIST, "asd-ste100"), managed),
+    ...retired(SHARED_SKILLS, owned, shared),
   ].filter(({ folder }) => existsSync(folder) || isLink(folder));
   const retiredPaths = [
     join(homedir(), ".claude", "hooks", "reply-length.mjs"),
