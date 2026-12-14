@@ -10,7 +10,8 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 |---|---|---|
 | [placing-code](.agents/skills/placing-code/SKILL.md) | by itself | Where code goes: folders by job, files and tests beside what uses them, no catch-all folders, splits with the fewest names crossing modules, safe moves. |
 | [designing-interfaces](.agents/skills/designing-interfaces/SKILL.md) | by itself | Pages, dashboards and charts that answer their reader at a glance: who and what first, colour only for results, labelled axes, hover previews and a click keeps. |
-| [updating-docs](.agents/skills/updating-docs/SKILL.md) | by itself | Keeps docs and posts true, short and easy to scan: only what must be kept, stale lines fixed in place, one home per fact. |
+| [whiteboarding](.agents/skills/whiteboarding/SKILL.md) | by itself | Sketches architecture together in Excalidraw with editable icons from the user's libraries. |
+| [updating-docs](.agents/skills/updating-docs/SKILL.md) | by itself | Keeps docs and posts accurate, short and easy to scan. |
 | [recording-learnings](.agents/skills/recording-learnings/SKILL.md) | by itself | Puts each lesson, rule or decision in its one home in git, and keeps `AGENTS.md` short. |
 | [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a pull request from opened to merged: tests, proportional review, every comment resolved, then the merge. |
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |

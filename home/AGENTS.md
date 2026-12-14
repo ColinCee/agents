@@ -7,9 +7,9 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 | When | Read |
 |---|---|
 | Designing or changing a page, screen or chart | `designing-interfaces` |
-| Drawing diagrams or whiteboarding in Excalidraw | `updating-docs` → `references/diagrams.md` |
+| Whiteboarding or sketching system architecture in Excalidraw | `whiteboarding` |
 | Adding, moving or splitting files | `placing-code` |
-| Writing or changing docs | `updating-docs` |
+| Writing docs or drawing static SVG diagrams | `updating-docs` |
 | Measuring, comparing or speeding things up | `comparing-options` |
 | Opening or merging a pull request | `shipping-prs` |
 | Investigating or fixing a bug | `fixing-bugs` |
