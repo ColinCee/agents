@@ -23,7 +23,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 npx skills add ColinCee/agents --global
 ```
 
-The author's machines run `npm run install-skills` after a skill changes: it installs these and three homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`) into `~/.agents/skills/` for Codex, linked from `~/.claude/skills/` for Claude Code. `install-home` points Antigravity at `~/.agents/skills/`.
+The author's machines run `npm run install-skills` after a skill changes: it installs these and three homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`) into `~/.agents/skills/` for Codex, linked from `~/.claude/skills/` for Claude Code, after removing what it installed before, so a skill deleted here goes too. `install-home` points Antigravity at `~/.agents/skills/`.
 
 ## Instructions, hooks and plugins
 
