@@ -1,6 +1,6 @@
 ---
 name: updating-docs
-description: Keeps docs and posts true and few, so only what must be kept goes in git, with stale lines fixed in place, one home per fact and numbers checked. Use when code changes that a doc describes, or writing a doc, runbook, example file or post.
+description: Keeps docs short and accurate and diagrams easy to follow. Use when documented code changes, writing docs or posts, drawing architecture diagrams or whiteboarding in Excalidraw.
 license: MIT
 ---
 
@@ -47,7 +47,7 @@ Readers scan. These defaults yield where the project's own documents differ.
 - **One line on what it is at the top**, no introduction paragraph.
 - **Most-used first**, the reasons why last.
 - **Long documents disclose in layers:** a picture and a few lines first, detail behind tabs, collapsible sections or links.
-- **Draw diagrams by hand** as an SVG; before drawing or changing one, read [references/diagrams.md](references/diagrams.md).
+- **Diagrams and shared boards** follow [references/diagrams.md](references/diagrams.md). For whiteboarding, read only that guide.
 - **Same-shape items go in a table** (name, what it does, how to get it). Steps are numbered, anything else bullets; prose only for a reason that needs a sentence.
 - **Headings are short nouns** ("Skills", "Tools"); none stands over a single unexplained item.
 - **A README is for people:** what it does, a picture of how the parts fit, a person's one start command, links to the docs; for settings and limits, point to the code.
