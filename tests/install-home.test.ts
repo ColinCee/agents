@@ -93,6 +93,72 @@ test("installs every skill, and reports an installed copy that was edited by han
   install(home);
 });
 
+test("Codex discovers the complete shared skills from any project, even after a reinstall", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const root = join(home, ".agents", "skills");
+  const source = resolve(import.meta.dirname, "..", ".agents", "skills");
+  install(home, "--apply");
+  expect(readdirSync(root).sort()).toEqual(readdirSync(source).sort());
+  for (const file of readdirSync(source, { recursive: true, encoding: "utf8" })) {
+    if (file.split(/[\\/]/).includes("evals") || !lstatSync(join(source, file)).isFile()) continue;
+    expect(readFileSync(join(root, file))).toEqual(readFileSync(join(source, file)));
+  }
+  const edited = join(root, "shipping-prs", "SKILL.md");
+  writeFileSync(edited, "edited");
+  expect(() => install(home)).toThrow();
+  expect(readFileSync(edited, "utf8")).toBe("edited");
+  install(home, "--apply");
+  expect(readFileSync(edited)).toEqual(readFileSync(join(source, "shipping-prs", "SKILL.md")));
+  install(home);
+});
+
+test("leaves a same-name skill from another source intact", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const folder = join(home, ".agents", "skills", "shipping-prs");
+  mkdirSync(folder, { recursive: true });
+  const file = join(folder, "SKILL.md");
+  writeFileSync(file, "unmanaged");
+  expect(() => install(home, "--apply")).toThrow(/another source/);
+  expect(readFileSync(file, "utf8")).toBe("unmanaged");
+  expect(existsSync(join(home, ".agents", "installed-skills.json"))).toBe(false);
+});
+
+test("a later install from another source overrides the old ownership list", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  install(home, "--apply");
+  const agentRoot = join(home, ".agents");
+  const skill = join(agentRoot, "skills", "shipping-prs", "SKILL.md");
+  writeFileSync(skill, "new source");
+  writeFileSync(join(agentRoot, ".skill-lock.json"), JSON.stringify({ skills: { "shipping-prs": { source: "x/y" } } }));
+  expect(() => install(home, "--apply")).toThrow(/another source/);
+  expect(readFileSync(skill, "utf8")).toBe("new source");
+});
+
+test("removes a retired shared skill only from its own install list", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const root = join(home, ".agents", "skills");
+  mkdirSync(join(root, "retired"), { recursive: true });
+  writeFileSync(join(root, "retired", "SKILL.md"), "old");
+  for (const name of ["reused", "find-skills"]) {
+    mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, name, "SKILL.md"), "other source");
+  }
+  writeFileSync(join(home, ".agents", "installed-skills.json"), '["retired", "reused", "find-skills"]');
+  writeFileSync(
+    join(home, ".agents", ".skill-lock.json"),
+    JSON.stringify({
+      skills: { reused: { source: "x/y" }, "find-skills": { source: "x/y" } },
+    }),
+  );
+  install(home, "--apply");
+  expect(existsSync(join(root, "retired"))).toBe(false);
+  for (const name of ["reused", "find-skills"]) {
+    expect(readFileSync(join(root, name, "SKILL.md"), "utf8")).toBe("other source");
+  }
+  expect(readdirSync(join(home, ".agents", "skills-replaced"))[0]).toMatch(/^retired\./);
+  install(home);
+});
+
 test("removes a skill it installed that has left the repo, keeping a copy, and leaves other skills alone", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   const skills = join(home, ".claude", "skills");
@@ -123,7 +189,7 @@ test("removes a skill it installed that has left the repo, keeping a copy, and l
   install(home);
 });
 
-test("points Antigravity at ~/.claude/skills, keeps other entries, and cleans stale ~/.agents/skills copies", () => {
+test("points Antigravity at ~/.claude/skills, keeps other entries, and refreshes active shared skills while retiring old ones", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   const skillsJson = join(home, ".gemini", "config", "skills.json");
   mkdirSync(join(home, ".gemini", "config"), { recursive: true });
@@ -158,12 +224,16 @@ test("points Antigravity at ~/.claude/skills, keeps other entries, and cleans st
     { path: join(home, ".claude", "skills"), exclude: [".trash", "synced"] },
   ]);
   expect(existsSync(join(agentsSkills, "old-locked"))).toBe(false);
-  expect(existsSync(join(agentsSkills, "shipping-prs"))).toBe(false);
+  expect(readFileSync(join(agentsSkills, "shipping-prs", "SKILL.md"))).toEqual(
+    readFileSync(join(home, ".claude", "skills", "shipping-prs", "SKILL.md")),
+  );
   expect(existsSync(join(agentsSkills, "reused-name"))).toBe(true);
   expect(existsSync(join(agentsSkills, "someone-elses"))).toBe(true);
   const replaced = readdirSync(join(home, ".agents", "skills-replaced"));
   expect(replaced.some((f) => f.startsWith("old-locked."))).toBe(true);
-  expect(replaced.some((f) => f.startsWith("shipping-prs."))).toBe(true);
+  const kept = join(home, ".agents", "skills-replaced", "shipping-prs");
+  const [backup] = readdirSync(kept);
+  expect(readFileSync(join(kept, backup ?? ""), "utf8")).toBe("shipping-prs\n");
   install(home);
 });
 
