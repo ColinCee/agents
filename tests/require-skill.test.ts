@@ -7,18 +7,20 @@ import { describe, expect, it } from "vitest";
 const HOOK = resolve(__dirname, "..", "home", "hooks", "require-skill.mjs");
 // The real path: macOS's temp folder is a link, and a process in it reports the path the link points to.
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "require-skill-")));
-// A home folder whose installer lock says shipping-prs came from the agents repo and asd-ste100 from elsewhere.
+// A home folder whose skills lock says shipping-prs and reaching-homelab-devices came from the author's repos and
+// asd-ste100 from elsewhere.
 const fakeHome = join(dir, "home");
 mkdirSync(join(fakeHome, ".agents"), { recursive: true });
 writeFileSync(
   join(fakeHome, ".agents", ".skill-lock.json"),
   JSON.stringify({
-    skills: { "shipping-prs": { source: "ColinCee/agents" }, "asd-ste100": { source: "someone/else" } },
+    skills: {
+      "shipping-prs": { source: "ColinCee/agents" },
+      "reaching-homelab-devices": { source: "ColinCee/homelab" },
+      "asd-ste100": { source: "someone/else" },
+    },
   }),
 );
-// install-home's list of the skills it installed, which the hook guards too.
-mkdirSync(join(fakeHome, ".claude", "hooks"), { recursive: true });
-writeFileSync(join(fakeHome, ".claude", "hooks", "installed-skills.json"), '["updating-docs"]');
 // A session that has loaded no skill yet.
 const empty = join(dir, "empty.jsonl");
 writeFileSync(empty, '{"type":"user","message":{"content":"hi"}}\n');
@@ -105,7 +107,9 @@ describe("require-skill hook", () => {
     const home = (p: string) => join(fakeHome, p);
     expect(run("Edit", { file_path: home(".claude/skills/shipping-prs/SKILL.md") }, loaded)).toBe(2);
     expect(run("Edit", { file_path: home(".claude/skills/asd-ste100/SKILL.md") }, loaded)).toBe(0);
-    expect(run("Edit", { file_path: home(".claude/skills/updating-docs/SKILL.md") }, loaded)).toBe(2);
+    expect(run("Edit", { file_path: home(".agents/skills/shipping-prs/SKILL.md") }, loaded)).toBe(2);
+    expect(run("Edit", { file_path: home(".claude/skills/reaching-homelab-devices/SKILL.md") }, loaded)).toBe(2);
+    expect(run("Edit", { file_path: home(".agents/skills/asd-ste100/SKILL.md") }, loaded)).toBe(0);
     expect(run("Write", { file_path: home(".claude/AGENTS.md") }, loaded)).toBe(2);
     expect(run("Write", { file_path: home(".gemini/AGENTS.md") }, loaded)).toBe(2);
     expect(run("Edit", { file_path: home(".claude/hooks/require-skill.mjs") })).toBe(2);

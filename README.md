@@ -4,7 +4,7 @@ Skills, instructions, hooks and plugins for coding agents.
 
 ## Skills
 
-Edit skills in `.agents/skills/` in this repository. For use across projects, run `npm run install-home -- --apply` after updates. It installs the same files under `~/.agents/skills/` for Codex and `~/.claude/skills/` for Claude Code. Antigravity reads the Claude directory. Running without `--apply` reports drift in both locations.
+Edit skills in `.agents/skills/` in this repository. Install them for every agent you use with the [skills CLI](https://github.com/vercel-labs/skills):
 
 | Skill | Loads | What it does |
 |---|---|---|
@@ -20,19 +20,21 @@ Edit skills in `.agents/skills/` in this repository. For use across projects, ru
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
 
 ```bash
-npx skills add ColinCee/agents --global --skill '*' --agent claude-code
+npx skills add ColinCee/agents --global
 ```
+
+The author's machines run `npm run install-skills` after a skill changes: it installs these and three homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`) into `~/.agents/skills/` for Codex, linked from `~/.claude/skills/` for Claude Code, after removing what it installed before, so a skill deleted here goes too. `install-home` points Antigravity at `~/.agents/skills/`.
 
 ## Instructions, hooks and plugins
 
 [home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and third-party Claude Code plugins. Install: `npm run install-home -- --apply`.
 
-That also installs the homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`; skipped in CI) and [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, and no edits to installed copies). It turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`.
+That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, and no edits to installed copies). It turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`.
 
-A cloud environment (claude.ai) starts each session from a fresh container, so its setup script runs the same install with `--cloud` (skipping `local.md`):
+A cloud environment (claude.ai) starts each session from a fresh container, so its setup script runs the same installs, with `--cloud` (skipping `local.md`):
 
 ```bash
-rm -rf /opt/agents && git clone --depth 1 https://github.com/ColinCee/agents /opt/agents && node /opt/agents/tools/install-home.ts --apply --cloud
+rm -rf /opt/agents && git clone --depth 1 https://github.com/ColinCee/agents /opt/agents && node /opt/agents/tools/install-home.ts --apply --cloud && npm --prefix /opt/agents run install-skills
 ```
 
 ## Why so few skills
