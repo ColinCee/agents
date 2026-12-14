@@ -1,62 +1,40 @@
 ---
 name: updating-docs
-description: Keeps docs short and accurate and diagrams easy to follow. Use when documented code changes, writing docs or posts, drawing architecture diagrams or whiteboarding in Excalidraw.
+description: Keeps documentation accurate, concise and easy to scan. Use when writing or revising docs, runbooks, example files or posts, or when documented behaviour changes.
 license: MIT
 ---
 
-A stale doc misleads every reader, so the best doc is none: the current code records what a system does. A doc is living, never a log: it keeps only principles, what was tried and failed, and results too costly to recompute, rewritten in place. Make each one true and the set smaller than before.
+Keep a fact in git only when the code cannot show it and a reader would otherwise make a mistake. Update docs in the same pull request as the behaviour they describe.
 
-## When to write one
+## Where things belong
 
-A line goes in git only if a future reader would do the wrong thing without it and the code cannot say it; the rest lives where its work happens. Write it in the pull request that changes the behaviour, never ahead of it.
-
-A project's whole set, by default:
-
-| Document | Holds | Size, a starting point |
+| Document | Purpose | Starting size |
 |---|---|---|
-| `README.md` | What it is, a person's one start command, links | About 300 words |
-| `AGENTS.md` | The index an agent reads every turn (`recording-learnings`) | About 300 words |
-| `docs/architecture.md` | One hand-drawn SVG of how the parts connect, then a short section per part, the one home code comments point to | About 1,000 words; a part that outgrows it gets its own linked page |
-| A recovery page, if any | Only hand steps no script can do once the automation is gone (restore, rebuild) | One screen per task |
-| Decision records | Comparisons that were run (`recording-learnings`) | One page each |
+| `README.md` | What it does, a picture, one start command and links | 300 words |
+| `AGENTS.md` | Project-wide rules, checks and when to read each skill | 300 words |
+| `docs/architecture.md` | One SVG and a short section per part for code comments to link to | 1,000 words, then split out large sections |
+| Recovery page | Only steps a person must do after automation fails | One screen per task |
+| Decision record | Costly comparisons and rejected options worth remembering | One page each |
 
-Anything else needs a reason the pull request states.
+Explain any extra document in the pull request. Follow project conventions. These sizes are guides, never word caps. Only trim the whole set when asked.
 
-Every project's checks run a docs test that fails when a doc's link, `#anchor`, backticked repository path or task (`npm run x`, `mise run x`) names something gone, or a code comment names a doc or record that is gone. lychee (`--offline --include-fragments`) covers links and anchors only and no maintained tool checks the rest, so write that part. No word cap: one made agents trim only what they touched and move words where it did not count. Trim every doc at once only when the user asks.
+- Keep each fact in one place and link to it elsewhere. Leave flags, defaults, settings and lists in code. Automate repeatable steps.
+- Keep discussion, bugs and next steps in issues or pull requests. Put one-off migrations, tuning runs and experiment logs in the pull request.
+- Keep shared instructions portable with `AGENTS.md` and `.agents/skills/`. Omit tool-specific paths and flags. Avoid repeating user instructions.
 
-- Discussion, open bugs, or a to-do list: the project's issue tracker (e.g. Linear or GitHub Issues) or pull request.
-- Per-PR tuning numbers, balance tables, and experiment logs: the pull request description, never git docs or ADRs.
-- One-time steps (a migration, a switch-over): a checklist in the pull request's description.
-- Steps an agent or a script can do: a script or the agent's job, not a runbook.
-- Keep project docs and skills tool-agnostic: use `AGENTS.md` and `.agents/skills/`, with no tool-specific folder paths or tool-specific flags.
-- No example file repeating a list the code holds, such as `.example` secret files when the deploy script renders the real ones and names every key.
+## Editing
 
-## Documents
+1. Read the commits since each document last changed. Verify claims, paths, commands and options against the code. Check counts at the source and recheck related numbers, figures and captions.
+2. Correct stale lines in place and delete obsolete ones. Keep history in git. Report code that contradicts a correct doc.
+3. Lead with one sentence and the most common task. Put detail behind links or collapsible sections. Use short noun headings, tables for repeated fields, numbered steps and one copyable command per job. Write plainly and cut sales language.
+4. For a shared sketch, use `whiteboarding` if installed. Otherwise sketch the request flow on the existing board. For docs, prefer a hand-drawn SVG over Mermaid. Save it beside the doc and link it.
+5. Align SVG boxes by both edges, centre labels or use a consistent inset, and leave at least 12px of padding. Reflow the grid when adding parts. Render and measure labels against their boxes with `getBBox`.
+6. Make project checks fail on broken links, anchors, backticked repo paths, tasks and references from code comments to docs or records. Use `lychee --offline --include-fragments` for links and anchors, then test the rest separately.
+7. Review `git diff --stat`. Offset new sections by cutting as much elsewhere.
 
-1. **Find what changed.** `git log` since each document was last touched; read those commits. Each is a candidate stale line.
-2. **Check each claim against the code**, not the document's wording: numbers (count tests by collecting them, such as `pytest --collect-only -q`), paths, commands, names, option lists, routes. A claim about something removed is stale; a line restating what code does is cut to a pointer (step 5), not corrected. Numbers come from their results document, not a message about them; when a source number changes, check every number in the piece (figures, captions, ratios, titles, summaries, linked documents).
-3. **Fix the stale line in place**, so the document reads as if always right: never an "Update:", "Note:" or dated line below the old one. Never change what code does here: if the document is right and the code wrong, say so.
-4. **Delete what describes removed things**, with no "Removed", "Changes" or history entry unless the project keeps a changelog: git records that.
-5. **Give each fact one home.** What code does inside (a flag, a limit, a condition, a module's steps) lives in the code; the document names the file, function or constant. A document keeps only why, where things run and how they connect, traps, steps a person follows, measured results and the user's standing rules; a list a reader picks from stays a table, its details in the code. Text in two files stays where it belongs and the other points to it ("Checks: see `AGENTS.md`"): rules every change needs in `AGENTS.md` (kept short: `recording-learnings`), what it is and how to start it in `README.md`. Copy nothing the user's own instructions already say.
-6. **Compare sizes** with `git diff --stat`: a new section cuts as much elsewhere.
+## Report
 
-## Shape
-
-Readers scan. These defaults yield where the project's own documents differ.
-
-- **One line on what it is at the top**, no introduction paragraph.
-- **Most-used first**, the reasons why last.
-- **Long documents disclose in layers:** a picture and a few lines first, detail behind tabs, collapsible sections or links.
-- **Diagrams and shared boards** follow [references/diagrams.md](references/diagrams.md). For whiteboarding, read only that guide.
-- **Same-shape items go in a table** (name, what it does, how to get it). Steps are numbered, anything else bullets; prose only for a reason that needs a sentence.
-- **Headings are short nouns** ("Skills", "Tools"); none stands over a single unexplained item.
-- **A README is for people:** what it does, a picture of how the parts fit, a person's one start command, links to the docs; for settings and limits, point to the code.
-- **One copyable command per job.**
-- **Plain, human-readable English:** write normal, clear sentences a person would actually skim; never compress five clauses into one cryptic semicolon-chained line to save words. No selling ("powerful", "simple"), no hedging; keep titles to a few words.
-
-## The report
-
-When asked to update documents, end with this table, then one line on what was left as it is and why:
+For a docs update, finish with this table and one line on what stayed unchanged and why.
 
 | Where | Was | Now |
 |---|---|---|
