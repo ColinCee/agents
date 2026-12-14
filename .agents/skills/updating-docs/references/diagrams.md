@@ -4,10 +4,11 @@ Use Excalidraw for a shared board. For docs, prefer a hand-drawn SVG over Mermai
 
 ## Shared board
 
-1. Run `npx -y mcp-excalidraw-server@2.2.0 status`. Reuse the shared board. If stopped, replace `status` with `start` and share the URL it prints.
-2. Check `query` and `selection`. Use the user's library first. Match icons to what the diagram says, such as [Users or Server](https://libraries.excalidraw.com/#anna-pastushko-architecture-diagram-components) for generic roles and [CloudFront](https://libraries.excalidraw.com/#childishgirl-aws-architecture-icons) for a named AWS service.
-3. Insert the whole item from Library or merge its `.excalidrawlib` elements with `import`. Keep the icon grouped and label its role once. Use a labelled shape when no icon fits.
-4. Preserve others' edits. Check the result with `screenshot`.
+1. Reuse the shared board. For local practice, run `npx -y mcp-excalidraw-server@2.2.0 status`. If stopped, use `start` and open the printed URL on the same machine.
+2. Check `query` and `selection` before editing. Use the user's library first. Match the component, such as [Users or Server](https://libraries.excalidraw.com/#anna-pastushko-architecture-diagram-components) for generic roles and [CloudFront](https://libraries.excalidraw.com/#childishgirl-aws-architecture-icons) for a named AWS service.
+3. If Library is empty, drop the matching `.excalidrawlib` file onto the board. Insert each copy from Library. Reimporting raw elements can overwrite the first copy.
+4. Keep each icon grouped and label its role once. Use a labelled shape when no icon fits.
+5. Preserve others' edits. Check the result with `screenshot`.
 
 ## Layout
 
