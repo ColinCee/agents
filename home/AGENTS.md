@@ -35,6 +35,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Commit only the paths you changed, with `git commit -- <paths>`.
 - Ship each change by pull request after checks pass.
 - Read ports, paths and config live instead of guessing.
+- When a rule, skill or setup file disagrees with what you find, check `origin/main`, then tell him and fix it.
 
 ## In chat
 
