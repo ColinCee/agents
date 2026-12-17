@@ -37,6 +37,7 @@ const FIELDS = new Set([
 const NODE_FLOOR = 22; // the oldest Node release line still given security fixes
 const HELP_TIMEOUT_MS = 30_000; // --help only prints, so longer than this means it is waiting for input
 const RULE_WORDS = 20; // the author's rule: each every-turn rule is one short sentence
+const HOME_AGENTS_RULES_MAX = 34; // hard cap on always-loaded global rules: condense or ask before growing
 const CONTENTS_OVER = 100; // lines; an agent may read only the top of a longer reference file
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -376,8 +377,14 @@ function checkRules(root: string, report: Report): void {
           .trim(),
       );
   };
-  for (const path of at("home"))
-    for (const rule of rules(path)) {
+  for (const path of at("home")) {
+    const found = rules(path);
+    if (path === "home/AGENTS.md" && found.length > HOME_AGENTS_RULES_MAX)
+      report.error(
+        path,
+        `has ${found.length} rules (max ${HOME_AGENTS_RULES_MAX}); condense an existing rule, move it to a project or skill, or ask before raising the cap`,
+      );
+    for (const rule of found) {
       const words = rule.split(/\s+/).length;
       if (words > RULE_WORDS || /[.!?]\s+[A-Z`"(\d*]/.test(rule.replace(/\b(e\.g|i\.e|vs)\./g, "$1")))
         report.error(
@@ -385,6 +392,7 @@ function checkRules(root: string, report: Report): void {
           `"${rule.slice(0, 50)}..." is ${words} words; make each rule one sentence of ${RULE_WORDS} words at most`,
         );
     }
+  }
 }
 
 /** The author's identifiers on this machine, which no tracked file may hold. */

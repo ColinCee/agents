@@ -179,3 +179,9 @@ test("a rule of more than one sentence or 20 words is refused in home files", ()
     expect.stringMatching(/^home\/local\.md: "Keep it short\. Then stop\./),
   ]);
 });
+
+test("home/AGENTS.md cannot exceed its total rule cap", () => {
+  const bullets = Array.from({ length: 35 }, (_, i) => `- Rule number ${i + 1}.`).join("\n");
+  write(join(root, "home/AGENTS.md"), `# Rules\n\n${bullets}\n`);
+  expect(errors()).toEqual([expect.stringMatching(/^home\/AGENTS\.md: has 35 rules \(max 34\)/)]);
+});

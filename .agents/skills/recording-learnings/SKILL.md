@@ -22,7 +22,7 @@ What an agent learns goes in git, where every machine gets it, never in an agent
 
 `AGENTS.md` is read on every turn, so each line costs every task. Keep it short, tool-agnostic, and never let it grow one fix at a time.
 
-- It holds a line on what the project is, one short checks command, a table of when to read which skill or document, and only the rules every change needs. The user's own always-loaded rules work the same way: a line goes there only when it holds for every task in every session; a procedure for one kind of work is a skill, with a row in their table.
+- It holds a line on what the project is, one short checks command, a table of when to read which skill or document, and only the rules every change needs. The user's own always-loaded rules (`home/AGENTS.md`) work the same way: a line goes there only when it holds for most sessions across multiple repos — never a rare task or single-repo habit — and ask the user before adding a net-new global line. A procedure for one kind of work is a skill, with a row in their table.
 - A rule for one kind of work goes in a tool-agnostic project skill (`.agents/skills/<name>/SKILL.md`) or a document, linked directly from `AGENTS.md` so any agent can follow it without relying on tool-specific discovery. Never reference tool-specific paths or flags inside project rules or skills.
 - Each rule in the user's own always-loaded rules is one short sentence, as short as possible; detail goes in a skill.
 - A rule says what to do: no people's names, no dates of decisions, no history, and a reason only when it changes what an agent does. Git keeps the rest.
