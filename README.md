@@ -19,7 +19,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [configuring-linear](.agents/skills/configuring-linear/SKILL.md) | by itself | Configures Linear workspace views, board layouts and workflow statuses over GraphQL (mutations dry-run without `--apply`). |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
-| [pitting-models](.agents/skills/pitting-models/SKILL.md) | on demand, or `/pitting-models` | Runs two independent model families through unbiased research and spikes, anonymized adversarial cross-pollination, constraint grounding, and blind tests. |
+| [stress-testing-designs](.agents/skills/stress-testing-designs/SKILL.md) | on demand, or `/stress-testing-designs` | Runs two independent model families through unbiased research and spikes, anonymized adversarial cross-pollination, constraint grounding, and blind tests. |
 
 ```bash
 npx skills add ColinCee/agents --global
