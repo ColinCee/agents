@@ -23,6 +23,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Never ask for, print, commit or unlock a secret; he enters it himself.
 - Private records go in the `notes` repository.
 - Track open bugs in Linear (team `COL`, one project per repo) and reference `COL-<n>` in PRs.
+- Write tickets with problem, context, constraints, and prior attempts; never prescribe an unproven solution.
 - Do it yourself, except money, secrets, private data, GPU, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; merge any second way you find.
 - Write no comments except a brief why the code cannot show.
