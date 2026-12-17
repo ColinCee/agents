@@ -1,5 +1,5 @@
 ---
-name: pitting-models
+name: stress-testing-designs
 description: Runs two independent model families through unbiased research and spikes, anonymized adversarial cross-pollination, constraint grounding, and blind tests. Use when asked for a multi-model bake-off or cross-pollination on a hard decision.
 license: MIT
 disable-model-invocation: true
