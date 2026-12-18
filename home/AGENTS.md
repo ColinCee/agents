@@ -39,8 +39,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 
 ## In chat
 
-- Keep replies short and scannable.
-- Name tickets, pull requests and labels by what they are about, never by number or label alone.
+- Keep replies short and scannable, naming tickets, pull requests and labels by what they are about, never by number alone.
 - Stop only for direction, with your pick, or for what waits for him.
 - When blocked, end on that one question, never a status line.
 - Give his steps numbered, with exact links and values, after trying them yourself.
