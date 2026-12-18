@@ -11,7 +11,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 | Adding, moving or splitting files | `placing-code` |
 | Writing docs or drawing static SVG diagrams | `updating-docs` |
 | Measuring, comparing or speeding things up | `comparing-options` |
-| Opening or merging a pull request | `shipping-prs` |
+| Finishing a change, or opening or merging a pull request | `shipping-prs` |
 | Investigating or fixing a bug | `fixing-bugs` |
 | Writing rules, skills or decision records | `recording-learnings` |
 | Reviewing past agent sessions | `reviewing-sessions` |
