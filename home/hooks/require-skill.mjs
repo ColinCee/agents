@@ -1,5 +1,6 @@
-// A PreToolUse hook for Claude Code and Antigravity: enforces hard safety and git invariants only (explicit commit
-// paths, no AI attribution, green checks before merge or push to main, and no edits to installed copies).
+// A PreToolUse hook for Claude Code and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
+// AI attribution, green checks before merge or push to main, and no edits to installed copies), and refuses a long
+// foreground sleep in Claude Code, which the rule against polling did not stop.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -166,9 +167,50 @@ function pushesToMain(text) {
   return found;
 }
 
+// Whether text that ends inside a command is in a loop body: bash `do ... done`, or PowerShell braces after a loop
+// keyword.
+function inLoop(before) {
+  let depth = 0;
+  for (const m of before.matchAll(/(?:^|[\s;&|({])(do|done)(?=$|[\s;&|)])/g)) depth += m[1] === "do" ? 1 : -1;
+  const braces = [];
+  for (const m of before.matchAll(/[{}]/g)) {
+    if (m[0] === "}") braces.pop();
+    else braces.push(/\b(while|until|for|foreach|do)\b[^{};]*$/i.test(before.slice(0, m.index)));
+  }
+  return depth > 0 || braces.includes(true);
+}
+
+// The longest fixed sleep a command waits in the foreground, in seconds: `sleep 240`, `sleep 4m`,
+// `Start-Sleep -Milliseconds 20000`. A loop that checks its condition wakes within one sleep of it, so a sleep in a
+// loop body counts only from a minute up; heredoc bodies and backgrounded groups do not wait.
+function longestSleep(command) {
+  const text = command
+    .replace(/<<-?[ \t]*(\w+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g, "<<")
+    .replace(/\([^()]*\)[ \t]*&(?!&)/g, "")
+    .replace(/\bStart-Job[ \t]*\{[^{}]*\}/gi, "");
+  let most = 0;
+  for (const m of text.matchAll(/(?:^|[;&|({\n]|\b(?:do|then|else))[ \t]*(?:sleep|Start-Sleep)(?:\.exe)?((?:[ \t]+-?[\w.]+)*)/gi)) {
+    const words = m[1].trim().split(/\s+/);
+    const scale = words.some((w) => /^-m(s|illi(seconds)?)?$/i.test(w)) ? 0.001 : 1;
+    let seconds = 0;
+    for (const w of words) {
+      const n = w.match(/^(\d+(?:\.\d+)?)([smhd]?)$/i);
+      if (n) seconds = Math.max(seconds, Number(n[1]) * { "": 1, s: 1, m: 60, h: 3600, d: 86400 }[n[2].toLowerCase()] * scale);
+    }
+    if (seconds < 60 && inLoop(text.slice(0, m.index + m[0].length))) continue;
+    most = Math.max(most, seconds);
+  }
+  return most;
+}
+
 const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_command";
 
 if (isShell) {
+  // Half the measured fixed sleeps ran on after the job they waited for had finished.
+  if (!antigravity && args.run_in_background !== true && longestSleep(plain) >= 10)
+    refuse(
+      "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
+    );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))))
     refuse(

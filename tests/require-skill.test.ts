@@ -130,6 +130,42 @@ describe("require-skill hook", () => {
     expect(run("PowerShell", { command: 'hyperfine "npm test"' })).toBe(0);
   });
 
+  it("refuses a long foreground sleep, as agents polled background jobs with it", () => {
+    expect(run("Bash", { command: 'sleep 240; cat "C:/tmp/tasks/b1.output"' })).toBe(2);
+    expect(run("Bash", { command: "cd /c/repo && sleep 20; gh pr view 609 --json state" })).toBe(2);
+    expect(run("Bash", { command: "sleep 4m" })).toBe(2);
+    expect(run("Bash", { command: 'bash -c "sleep 60; tail log"' })).toBe(2);
+    expect(run("PowerShell", { command: "Start-Sleep -Seconds 45; Get-Content log" })).toBe(2);
+    expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 20000" })).toBe(2);
+  });
+
+  it("lets short sleeps, background jobs and the word sleep in data through", () => {
+    expect(run("Bash", { command: "sleep 2; ls" })).toBe(0);
+    expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 500" })).toBe(0);
+    expect(run("Bash", { command: "sleep 600; ./sweep.sh", run_in_background: true })).toBe(0);
+    expect(run("Bash", { command: 'rg "sleep 30" docs' })).toBe(0);
+    expect(run("Bash", { command: "git log --grep=sleep -3" })).toBe(0);
+    expect(run("Bash", { command: "uv run sleep_report.py 30" })).toBe(0);
+    // A loop that checks its condition oversleeps by one sleep at most.
+    expect(run("Bash", { command: 'until grep -q DONE "$S/big3.log"; do sleep 10; done; cat "$S/big3.log"' })).toBe(0);
+    expect(run("PowerShell", { command: "while (Get-Process godot -ErrorAction Ignore) { Start-Sleep 15 }" })).toBe(0);
+    expect(run("PowerShell", { command: "if ($p) { Start-Sleep 30 }" })).toBe(2);
+    expect(run("Bash", { command: "until gh pr checks 5 | grep -q pass; do echo waiting; sleep 30; done" })).toBe(0);
+    expect(run("Bash", { command: "while ! curl -s localhost; do\n  echo waiting\n  sleep 10\ndone" })).toBe(0);
+    expect(run("PowerShell", { command: "while ($true) { if (Test-Path done) { break }; Start-Sleep 15 }" })).toBe(0);
+    expect(run("PowerShell", { command: "do { Start-Sleep 15 } until (Test-Path done)" })).toBe(0);
+    // A fixed wait wrapped in a loop is still a fixed wait.
+    expect(run("Bash", { command: "for i in 1; do sleep 240; done; cat out" })).toBe(2);
+  });
+
+  it("reads only a sleep's own words, and leaves waits that do not block alone", () => {
+    expect(run("Bash", { command: "sleep 3\ngh pr checks 612" })).toBe(0);
+    expect(run("PowerShell", { command: "Start-Sleep -ms 500" })).toBe(0);
+    expect(run("PowerShell", { command: "Start-Job { Start-Sleep 30; Stop-Process -Name godot }" })).toBe(0);
+    expect(run("Bash", { command: "(sleep 60; kill $PID) &" })).toBe(0);
+    expect(run("Bash", { command: "cat > wait.sh <<'EOF'\nsleep 30\nEOF\nbash wait.sh &" })).toBe(0);
+  });
+
   it("merges only once the checks pass, as a required check would", () => {
     const merge = (command: string, env: object) => run("Bash", { command }, loaded, env);
     expect(merge("gh pr merge 664 --squash -R o/r", { CHECKS: "fail" })).toBe(2);
