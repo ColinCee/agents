@@ -9,7 +9,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | Skill | Loads | What it does |
 |---|---|---|
 | [placing-code](.agents/skills/placing-code/SKILL.md) | by itself | Where code goes: folders by job, files and tests beside what uses them, no catch-all folders, splits with the fewest names crossing modules, safe moves. |
-| [designing-interfaces](.agents/skills/designing-interfaces/SKILL.md) | by itself | Pages, dashboards and charts that answer their reader at a glance: who and what first, colour only for results, labelled axes, hover previews and a click keeps. |
+| [designing-interfaces](.agents/skills/designing-interfaces/SKILL.md) | by itself | Pages, dashboards and charts that answer their reader at a glance: who and what first, colour only for results and groups, labelled axes, hover previews and a click keeps. |
 | [whiteboarding](.agents/skills/whiteboarding/SKILL.md) | by itself | Sketches architecture together in Excalidraw with editable icons from the user's libraries. |
 | [updating-docs](.agents/skills/updating-docs/SKILL.md) | by itself | Keeps docs and posts accurate, short and easy to scan. |
 | [recording-learnings](.agents/skills/recording-learnings/SKILL.md) | by itself | Puts each lesson, rule or decision in its one home in git, and keeps `AGENTS.md` short. |
