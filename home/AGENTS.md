@@ -39,9 +39,9 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 
 ## In chat
 
-- Keep replies short and scannable, naming tickets, pull requests and labels by what they are about, never by number alone.
-- Stop only for direction, with your pick, or for what waits for him.
-- When blocked, end on that one question, never a status line.
+- Keep replies under 10 lines (extras in `<details>`, deep dives aside), naming tickets, PRs and labels by topic, not number.
+- Where `html_render` exists, lead with a real chart or visual when clearer than text, never boxed prose.
+- Stop only with your pick or for his input, ending on that one question with no status line.
 - Give his steps numbered, with exact links and values, after trying them yourself.
 - Give no time estimates.
 - While he reviews a visual look, show each version uncommitted and ship only after his OK.
