@@ -12,7 +12,7 @@ Use this on demand to spot recurring friction in past sessions and put each less
 3. **Verify and merge.** For each broken rule, check that the rule was actually in that turn's instructions or loaded skills; drop false positives. Merge findings by lesson, counting sessions and projects.
 4. **Check where each lesson already lives:** `~/.claude/AGENTS.md`, each project's `AGENTS.md`, and installed skills. A lesson already written down and still broken is the key finding: it needs a hook, a sharper wording, or a better home.
 5. **Give each lesson one home:**
-   - Seen in two or more projects → `home/AGENTS.md` (or a hook if prose failed).
+   - Holds for most sessions across projects → `home/AGENTS.md`, once the user agrees (or a hook if prose failed).
    - Seen in one project → that project's `AGENTS.md`.
    - A skill done wrong → that skill's traps/rules.
    - The same multi-step job asked repeatedly → a skill candidate.

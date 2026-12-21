@@ -17,7 +17,7 @@ The repository is public: no paths, names or accounts of the author's in any fil
 
 ## Safety
 
-**Scripts report by default.** Nothing is written, deleted or sent unless a flag says so (`--apply`), and the skill tells the agent to ask the user before passing it.
+**Scripts report by default.** Nothing is written, deleted or sent unless a flag says so (`--apply`), and the skill tells the agent to ask the user before passing it, unless the user's rules already say to.
 
 ## Commits
 
