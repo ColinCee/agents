@@ -6,7 +6,7 @@ Skills here are in the open [Agent Skills](https://agentskills.io/specification)
 
 **Writing or changing a skill, script or tool: read [docs/writing-skills.md](docs/writing-skills.md) first.**
 
-The repository is public: no paths, names or accounts of the author's in any file or commit message (`npm run validate` catches user-folder paths in tracked text files on any machine, and locally this machine's home folder and git email too).
+The repository is public: no user-folder paths, emails or private hosts of the author's in any file or commit message (`npm run validate` catches user-folder paths in tracked text files on any machine, and locally this machine's home folder and git email too).
 
 ## Layout
 
