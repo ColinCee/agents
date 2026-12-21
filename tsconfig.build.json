@@ -7,5 +7,6 @@
     "newLine": "lf",
     "removeComments": false
   },
-  "include": ["src/skills"]
+  "include": ["src/skills"],
+  "exclude": ["**/*.test.ts"]
 }

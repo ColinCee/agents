@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const HOOK = resolve(__dirname, "..", "home", "hooks", "require-skill.mjs");
+const HOOK = resolve(__dirname, "require-skill.mjs");
 // The real path: macOS's temp folder is a link, and a process in it reports the path the link points to.
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "require-skill-")));
 // A home folder whose skills lock says shipping-prs and reaching-homelab-devices came from the author's repos and
@@ -71,7 +71,12 @@ process.exit(0);`,
 );
 
 function hook(tool_name: string, tool_input: object, transcript = empty, env: object = {}) {
-  const input = JSON.stringify({ tool_name, tool_input, transcript_path: transcript, cwd: resolve(__dirname, "..") });
+  const input = JSON.stringify({
+    tool_name,
+    tool_input,
+    transcript_path: transcript,
+    cwd: resolve(__dirname, "..", ".."),
+  });
   return spawnSync("node", [HOOK], {
     input,
     encoding: "utf8",
@@ -224,7 +229,7 @@ describe("require-skill hook", () => {
     expect(merge("gh pr merge 1544 -R o/r", green, "renovate/stability-days,completed,success")).toBe(0);
     // A branch has no number to ask REST about, so the refusal stands.
     expect(merge("gh pr merge my-branch -R o/r", green)).toBe(2);
-  }, 30_000);
+  });
 
   it("asks gh in the folder the command moves to, as merges after cd were refused on 8 and 9 Nov", () => {
     const merge = (tool: string, command: string, env: object) => run(tool, { command }, loaded, env);
@@ -298,7 +303,7 @@ describe("require-skill hook", () => {
     ]);
     spawnSync("git", ["-C", dir, "push", "-q", bare, "HEAD:refs/heads/main"]);
     expect(push(`git push -u ${bare} main`, { PR: "", CHECKS: "none" })).toBe(2);
-  }, 30_000);
+  });
 
   it("handles Antigravity PreToolUse payloads for safety invariants without gating edits", () => {
     const agy = (name: string, args: object) => {
@@ -306,7 +311,7 @@ describe("require-skill hook", () => {
         input: JSON.stringify({
           hookEventName: "PreToolUse",
           toolCall: { name, args },
-          cwd: resolve(__dirname, ".."),
+          cwd: resolve(__dirname, "..", ".."),
         }),
         encoding: "utf8",
         env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, REQUIRE_SKILL_GH: fakeGh },

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, posix } from "node:path";
+import { basename, dirname, posix } from "node:path";
 import { describe, expect, test } from "vitest";
 
 // Docs go stale silently: this fails when one names a file, heading or task that is gone.
@@ -106,7 +106,7 @@ function thisRepo(): Repo {
   const tracked = new Set(listed.stdout.split("\0").filter(Boolean));
   const files = new Map<string, string>();
   for (const path of tracked)
-    if ((isDoc(path) || isCode(path)) && path !== "tests/docs.test.ts")
+    if ((isDoc(path) || isCode(path)) && basename(path) !== basename(import.meta.filename))
       files.set(path, readFileSync(`${root}/${path}`, "utf8"));
   const tasks = new Set(Object.keys(JSON.parse(readFileSync(`${root}/package.json`, "utf8")).scripts));
   return { files, tracked, tasks };
