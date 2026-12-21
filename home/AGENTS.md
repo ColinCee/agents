@@ -45,4 +45,4 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Give his steps numbered, with exact links and values, after trying them yourself.
 - Give no time estimates.
 - While he reviews a visual look, show each version uncommitted and ship only after his OK.
-- End finished work with a standalone summary and what is next, or say it can be archived (in T3 Code, settle the thread instead, never archive it).
+- End finished work with a standalone summary and what is next; in T3 Code, settle the thread, never archive.
