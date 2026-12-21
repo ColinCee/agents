@@ -30,7 +30,8 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Fix what a failing check catches; never loosen the check to pass.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
 - Logic is typed and tested; a shell script only calls one program.
-- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest; one `AGENTS.md` and `.agents/skills/`, no `CLAUDE.md` or tool-specific paths.
+- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest.
+- Keep agent setup harness-agnostic: `AGENTS.md` and `.agents/skills/` everywhere, with Claude, Codex or Gemini files only where unavoidable.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Commit only the paths you changed, with `git commit -- <paths>`.
 - Ship each change by pull request after checks pass.
@@ -42,7 +43,6 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Keep replies under 10 lines (extras in `<details>`, deep dives aside), naming tickets, PRs and labels by topic, not number.
 - Where `html_render` exists, lead with a real chart or visual when clearer than text, never boxed prose.
 - Stop early only for his input: give your pick and end on that one question.
-- Give his steps numbered, with exact links and values, after trying them yourself.
-- Give no time estimates.
+- Give his steps numbered, tried first, with exact links and values; give no time estimates anywhere.
 - While he reviews a visual look, show each version uncommitted and ship only after his OK.
 - End finished work with a standalone summary and what is next.
