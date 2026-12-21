@@ -18,16 +18,11 @@ Fresh agents find what the author did not think of, but only when given the chan
 
 **Moved code.** Parse each top-level definition the change moves, at base and head (Python: `ast.dump` of each, which leaves out line numbers), and compare. Every difference the description does not list is a finding: a move hides edits from a reader of the diff.
 
+**Root cause, not bandaid (for fixes).** Ask: if the upstream rule, table or schema changes next week, does the architecture, type system or a check catch the next instance automatically? Reject tactical patches as blocking findings: special-casing one item or enum without covering siblings, adding or retuning hardcoded constants in a duplicate policy instead of reading or measuring from the owner, fixing one caller while other consumers keep the stale assumption, or testing only the reported case when an independent class-wide invariant is possible.
+
 **One way per job.** Search the repository for each helper, setting and pattern the change adds. Doing a job the project already does another way is a finding: name the existing way, and whether to use it or merge both. So is a convention the change adds or relies on that no check holds every instance to.
 
-**Security and exposure.** Read it as an attacker would:
-
-- What becomes reachable that was not, and by whom?
-- What does each published value reveal to someone who polls it and keeps the history?
-- Where does each secret live, who can read it there, and what can a stolen one do?
-- What new code runs with what reach: dependencies pinned by hash or not, network and file access beyond the job's need?
-- Can a placeholder, a default or an empty value be abused before the real one is set?
-- In a public repository, do the diff or the description name anything private: hosts, addresses, paths, accounts, work projects or people?
+**Security and exposure.** Read it as an attacker: what becomes reachable and by whom; what published values reveal if polled over time; where each secret lives, who can read it and what a stolen one can do; whether new code pins dependencies and limits network/file reach; whether a placeholder, default or empty value can be abused before the real one is set; and in a public repository, whether the diff or description names anything private (hosts, addresses, paths, accounts, work projects or people).
 
 **Performance and cost.** Page weight, request count, startup and response time, and any quota or free-tier limit the change adds calls against. What happens when someone sends many requests on purpose?
 

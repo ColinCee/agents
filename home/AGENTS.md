@@ -24,7 +24,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Private records go in the `notes` repository.
 - Track bugs in Linear (default DEV, override ORR), file clear work to Ready, cite IDs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
-- Build only what is needed, one way per job; merge any second way you find.
+- Build only what is needed, one way per job; refactor duplicates away instead of patching around them.
 - Write no comments except a brief why the code cannot show.
 - Check built-in tool rules and maintained libraries before writing custom checks or helpers.
 - Fix what a failing check catches; never loosen the check to pass.
