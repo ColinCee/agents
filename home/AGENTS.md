@@ -22,7 +22,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never ask for, print, commit or unlock a secret; he enters it himself.
 - Private records go in the `notes` repository.
-- Track bugs in Linear (default DEV, override ORR), file clear work to Ready, cite IDs, one session each.
+- Track bugs in Linear (default DEV, override ORR), file clear work to Ready, cite IDs in PRs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; refactor duplicates away instead of patching around them.
 - Write no comments except a brief why the code cannot show.
@@ -41,8 +41,8 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 
 - Keep replies under 10 lines (extras in `<details>`, deep dives aside), naming tickets, PRs and labels by topic, not number.
 - Where `html_render` exists, lead with a real chart or visual when clearer than text, never boxed prose.
-- Stop only with your pick or for his input, ending on that one question with no status line.
+- Stop early only for his input: give your pick and end on that one question.
 - Give his steps numbered, with exact links and values, after trying them yourself.
 - Give no time estimates.
 - While he reviews a visual look, show each version uncommitted and ship only after his OK.
-- End finished work with a standalone summary and what is next; in T3 Code, settle the thread, never archive.
+- End finished work with a standalone summary and what is next.
