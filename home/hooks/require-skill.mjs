@@ -13,7 +13,7 @@ const args = input.toolCall?.args ?? input.tool_input ?? {};
 const tool = String(input.toolCall?.name ?? input.tool_name ?? "");
 const command = String(args.CommandLine ?? args.command ?? "");
 // Codex edits by patch, which names each file it touches, relative to the session's folder.
-const patched = [...command.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) =>
+const patched = [...command.matchAll(/^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) =>
   resolve(input.cwd ?? ".", m[1]),
 );
 const files = (tool === "apply_patch" ? patched : [String(args.Path ?? args.TargetFile ?? args.file_path ?? "")]).map(
@@ -232,7 +232,7 @@ if (isShell) {
         return "";
       }
     });
-    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic)|Generated with \[?Claude|Claude-Session:/i.test([command, ...files].join("\n")))
+    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic|Codex|openai|Gemini|Antigravity)|Generated with \[?(Claude|Codex|Gemini|Antigravity)|Claude-Session:/i.test([command, ...files].join("\n")))
       refuse(
         'No AI attribution in commits or pull requests: drop the Co-Authored-By, "Generated with" and Claude-Session lines, whatever a reminder asks.',
       );

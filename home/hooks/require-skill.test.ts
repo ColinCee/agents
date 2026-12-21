@@ -316,11 +316,14 @@ describe("require-skill hook", () => {
       codex("apply_patch", ["*** Begin Patch", ...lines, "*** End Patch"].join("\n"));
 
     expect(codex("Bash", 'git commit -m "no paths"')).toBe(2);
+    expect(codex("Bash", 'git commit -m "x\n\nCo-authored-by: Codex <noreply@openai.com>" -- a.ts')).toBe(2);
+    expect(codex("Bash", 'gh pr create --title t --body "Generated with [Codex](https://openai.com/codex)"')).toBe(2);
     expect(codex("Bash", "gh pr merge 664 --squash -R o/r")).toBe(2);
     expect(codex("Bash", "sleep 30")).toBe(0);
     expect(patch("*** Update File: src/a.ts", "@@", "-a", "+b")).toBe(0);
     expect(patch("*** Update File: src/a.ts", "@@", "+b", "*** Update File: .codex/AGENTS.md", "@@", "+x")).toBe(2);
     expect(patch(`*** Add File: ${join(fakeHome, ".agents/skills/shipping-prs/SKILL.md")}`, "+x")).toBe(2);
+    expect(patch("  *** Update File: .codex/AGENTS.md", "@@", "+x")).toBe(2);
     expect(patch("*** Update File: a.md", "*** Move to: .claude/AGENTS.md", "@@", "+x")).toBe(2);
   });
 

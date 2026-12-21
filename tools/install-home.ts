@@ -41,15 +41,20 @@ const CLAUDE_SKILLS = join(homedir(), ".claude", "skills");
 const hookCommand = (file: string): string =>
   `node "${join(homedir(), ".claude", "hooks", file).replaceAll("\\", "/")}"`;
 
+type HookEntry = { matcher?: string; hooks?: { command?: string }[] };
+
+/** The entries with ours put where it already was, or last: Codex ties its trust in a hook to the hook's position. */
+function placed(entries: HookEntry[], file: string, ours: HookEntry): HookEntry[] {
+  const at = entries.findIndex((e) => e.hooks?.some((h) => h.command?.includes(file)));
+  return at < 0 ? [...entries, ours] : entries.with(at, ours);
+}
+
 function settingsTarget(plugins: PluginsConfig): [string, Buffer] {
   const path = join(homedir(), ".claude", "settings.json");
   const settings = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   const place = (event: string, file: string, matcher?: string) => {
     const entry = { ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: hookCommand(file) }] };
-    const ours = (e: { hooks?: { command?: string }[] }) => e.hooks?.some((h) => h.command?.includes(file));
-    const now: object[] = settings.hooks?.[event] ?? [];
-    const at = now.findIndex(ours);
-    settings.hooks = { ...settings.hooks, [event]: at < 0 ? [...now, entry] : now.with(at, entry) };
+    settings.hooks = { ...settings.hooks, [event]: placed(settings.hooks?.[event] ?? [], file, entry) };
   };
   const unplace = (event: string, file: string) => {
     const now: { hooks?: { command?: string }[] }[] | undefined = settings.hooks?.[event];
@@ -116,15 +121,12 @@ const geminiHooksTarget = () =>
 // Codex runs a new or changed hook only after the user trusts it in `/hooks`.
 const codexHooksTarget = () =>
   jsonTarget(join(homedir(), ".codex", "hooks.json"), (config) => {
-    const hooks = (config.hooks ?? {}) as Record<string, { hooks?: { command?: string }[] }[]>;
-    const others = (hooks.PreToolUse ?? []).filter(
-      (e) => !e.hooks?.some((h) => h.command?.includes("require-skill.mjs")),
-    );
+    const hooks = (config.hooks ?? {}) as Record<string, HookEntry[]>;
     const ours = {
       matcher: "^(Bash|apply_patch)$",
       hooks: [{ type: "command", command: `${hookCommand("require-skill.mjs")} --codex`, timeout: 60 }],
     };
-    config.hooks = { ...hooks, PreToolUse: [...others, ours] };
+    config.hooks = { ...hooks, PreToolUse: placed(hooks.PreToolUse ?? [], "require-skill.mjs", ours) };
   });
 
 function normalPath(p: string): string {

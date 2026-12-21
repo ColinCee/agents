@@ -148,6 +148,10 @@ test("adds the hook to Codex's hooks.json once, keeps other hooks, and exits 2 o
   expect(hooks.PreToolUse[0]).toEqual(other);
   expect(hooks.PreToolUse[1].hooks[0].command).toMatch(/require-skill\.mjs" --codex$/);
 
+  hooks.PreToolUse.reverse();
+  writeFileSync(hooksJson, JSON.stringify({ hooks }));
+  install(home); // a hook that moves loses Codex's trust, so ours stays where it is
+
   writeFileSync(hooksJson, "{not json");
   expect(() => install(home, "--apply")).toThrow();
   expect(readFileSync(hooksJson, "utf8")).toBe("{not json");
