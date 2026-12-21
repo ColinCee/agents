@@ -22,7 +22,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never ask for, print, commit or unlock a secret; he enters it himself.
 - Private records go in the `notes` repository.
-- Track bugs by Linear project (default DEV, override ORR), cite current IDs in PRs, one top-level session per ticket.
+- Track bugs in Linear (default DEV, override ORR), file clear work to Ready, cite IDs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; merge any second way you find.
 - Write no comments except a brief why the code cannot show.
