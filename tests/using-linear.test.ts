@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, test } from "vitest";
-import { isMutation, run } from "../src/skills/configuring-linear/scripts/linear-graphql.mjs";
+import { isMutation, run } from "../src/skills/using-linear/scripts/linear-graphql.mjs";
 
 describe("isMutation", () => {
   test("detects mutations even with leading comments or named operations", () => {
