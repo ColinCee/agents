@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { isMutation, run } from "../src/skills/using-linear/scripts/linear-graphql.mjs";
 
 describe("isMutation", () => {
@@ -76,6 +76,128 @@ describe("linear-graphql CLI", () => {
       expect(err.stderr).toContain("boom failed");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("Linear shortcuts", () => {
+  const env = { LINEAR_API_KEY: "test" };
+  const page = <T>(nodes: T[], endCursor?: string) => ({ nodes, pageInfo: { hasNextPage: !!endCursor, endCursor } });
+  const issue = {
+    identifier: "T-1",
+    title: "First",
+    priority: 0,
+    state: { name: "Ready" },
+    labels: page([{ name: "Review", parent: { name: "Need" } }]),
+    inverseRelations: page([]),
+    comments: page([]),
+  };
+  const project = (issues: unknown[], after?: string) => ({ id: "p", name: "Test", issues: page(issues, after) });
+  const reply = (data: unknown) => Response.json({ data });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  test("paginates before ranking and reports only live incoming blockers", async () => {
+    const block = (identifier: string, type: string) => ({ type: "blocks", issue: { identifier, state: { type } } });
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ projects: { nodes: [project([issue], "next")] } }))
+      .mockResolvedValueOnce(
+        reply({
+          projects: {
+            nodes: [
+              project([
+                {
+                  ...issue,
+                  identifier: "T-2",
+                  priority: 1,
+                  inverseRelations: page([
+                    block("T-4", "started"),
+                    block("T-5", "canceled"),
+                    block("T-6", "completed"),
+                    { type: "related" },
+                  ]),
+                },
+                { ...issue, identifier: "T-3", projectMilestone: { name: "Now", sortOrder: 0 } },
+              ]),
+            ],
+          },
+        }),
+      );
+    const result = await run(["queue", "Test"], env);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).variables).toEqual({ project: "Test", after: "next" });
+    expect(result.stdout.match(/T-\d/g)).toEqual(["T-3", "T-2", "T-4", "T-1"]);
+    expect(result.stdout).toContain("P1 | Need=Review | blocked by T-4");
+  });
+
+  test("rejects ambiguous projects and incomplete blocker data even in JSON mode", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ projects: { nodes: [project([]), project([])] } }))
+      .mockResolvedValueOnce(
+        reply({ projects: { nodes: [project([{ ...issue, inverseRelations: page([], "more") }])] } }),
+      );
+    expect(await run(["queue", "Test"], env)).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("UUID"),
+    });
+    expect(await run(["queue", "Test", "--json"], env)).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("relations"),
+    });
+  });
+
+  test("batches by variable, keeps full discussion text and prints workflow IDs once per team", async () => {
+    const detail = {
+      ...issue,
+      id: "u",
+      description: "A\nB",
+      comments: page([{ body: "Review this", createdAt: "2026-01-01", user: null }]),
+      team: { key: "T", states: page([{ name: "Ready", id: "s" }]) },
+    };
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ i0: detail, i1: { ...detail, identifier: "T-2" } }));
+    const result = await run(["read", "T-1", "T-2", "--states"], env);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const { query, variables } = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+    expect(variables).toEqual({ id0: "T-1", id1: "T-2" });
+    expect(query).toContain("i1: issue(id: $id1)");
+    expect(query).toContain("states");
+    expect(query).toContain("url");
+    expect(result.stdout).toContain("A\nB");
+    expect(result.stdout).toContain("Review this");
+    expect(result.stdout.match(/Ready=s/g)).toHaveLength(1);
+  });
+
+  test("never reports a partial read as complete", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ i0: { ...issue, comments: page([], "more") } }))
+      .mockResolvedValueOnce(reply({ i0: issue, i1: null }));
+    expect(await run(["read", "T-1"], env)).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("comments"),
+    });
+    expect(await run(["read", "T-1", "T-2"], env)).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining("T-2"),
+    });
+  });
+
+  test("rejects mixed raw operations and invalid read commands before authentication", async () => {
+    for (const args of [
+      ["read"],
+      ["queue", "A", "B"],
+      ["queue", "A", "--states"],
+      ["read", "T-1", "--apply"],
+      ["read", "T-1", "--query", "mutation { write }"],
+      ["read", "1", "2", "3", "4", "5", "6"],
+    ]) {
+      expect(await run(args, {})).toMatchObject({ code: 2, stderr: expect.stringContaining("Expected queue") });
     }
   });
 });
