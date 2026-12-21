@@ -1,6 +1,6 @@
 ---
 name: configuring-linear
-description: Runs Linear GraphQL queries and mutations for workspace admin tasks like custom views, board preferences and workflow statuses. Use when creating, editing or deleting Linear views, board layouts or team workflow states.
+description: Configures Linear through GraphQL. Use when changing teams, project routing, views, board layouts or workflow states.
 license: MIT
 compatibility: Requires Node 22 or later, network access, and LINEAR_API_KEY in the environment.
 ---
@@ -20,6 +20,12 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs --file 
 ```
 
 Run `node scripts/linear-graphql.mjs --help` for all flags (`--query`, `--file`, `--vars`, `--apply`, `--json`).
+
+## Project routing
+
+- Read the repository rules and list projects with their teams. A team supplies the issue prefix. Route by project ID because several repositories can share a team. Leave unmapped issues for review.
+- Before moving issues, add the destination team to the project and match workflow states and labels. Preserve issue UUIDs and record old and new keys for existing workers, PRs and links.
+- Check webhook scope, project and state filters, saved views and fallback schedules together. Reconcile Ready issues against running workers and open PRs before launching. Test each route without launching first.
 
 ## Common operations
 
