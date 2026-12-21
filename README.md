@@ -19,7 +19,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Lists open work with `queue`, reads issues together with `read` and previews GraphQL edits to issues, views and workflows. |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
-| [stress-testing-designs](.agents/skills/stress-testing-designs/SKILL.md) | on demand, or `/stress-testing-designs` | Runs two independent model families through unbiased research and spikes, anonymized adversarial cross-pollination, constraint grounding, and blind tests. |
+| [stress-testing-designs](.agents/skills/stress-testing-designs/SKILL.md) | on demand, or `/stress-testing-designs` | Three model families independently propose solutions by default. Fresh reviewers challenge the anonymous proposals and check the experiments behind the decision. |
 
 ```bash
 npx skills add ColinCee/agents --global
