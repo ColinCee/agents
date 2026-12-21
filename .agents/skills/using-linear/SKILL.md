@@ -5,49 +5,29 @@ license: MIT
 compatibility: Requires Node 22 or later, network access, and LINEAR_API_KEY in the environment.
 ---
 
-Use `scripts/linear-graphql.mjs` in every client. Run from this skill's folder or use the script's absolute path.
-
-## Access
-
-Have the user provision a scoped personal API key in their secret manager. Never print, paste, log or commit it. With SOPS, run the following with the project's encrypted file. Use a trusted environment with no `LINEAR_API_URL` override, which would redirect the key. Check the returned workspace before writing.
+Run `node scripts/linear-graphql.mjs` from this skill or use its absolute path. With SOPS, wrap the command once.
 
 ```sh
-sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs --query {viewer{organization{id}}}"
+sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TEAM-123"
 ```
 
-In a cloud session use the same script only if the runner already injects the key securely. Otherwise stop and report missing access. Never copy a local key or decryption identity into a session.
+- `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique exact name. Verify the returned ID since teams can share projects.
+- `read TEAM-123 TEAM-124` gets up to five issues with descriptions and comments in one call. Add `--states` for workflow IDs. Use `--json` for issue URLs or machine input.
+- For other operations or incomplete pages, use `--file operation.graphql` with UTF-8 and follow cursors with `after`. Inline quotes can break on Windows. Inspect unknown inputs with `__type`.
 
-For quoted or multiline operations use a UTF-8 file, especially through Windows command shells. Replace the example identifier.
+## Pickup and edits
 
-```graphql
-query {
-  issue(id: "TEAM-123") {
-    id identifier title description url state { name } project { id }
-    labels { nodes { id name } }
-    comments(first: 20) { nodes { body } pageInfo { hasNextPage endCursor } }
-  }
-}
-```
+Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming. Record worktree, branch and owned paths.
 
-Run `node scripts/linear-graphql.mjs --file operation.graphql` inside the same secret wrapper. Follow cursors with `after` before deciding a list is complete. A truncated response needs smaller pages.
+Preview mutations first. Ask before `--apply` unless the user already authorized that write. Preview cannot validate server fields or permissions. Read back changed fields and URL independently, especially before retrying a timeout.
 
-## Issues
+- Use `issueCreate` with team, project, state and title. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
+- Use `commentCreate`, `issueRelationCreate` (check direction) and `attachmentLinkURL` (check existing PR links).
 
-1. Read the repository's routing rules. Resolve team, project, state and label IDs first. A team supplies the issue prefix. Match the project by ID and leave unmapped work for review.
-2. Before claiming work, recheck state, assignee, comments, blocking relations, live workers and open PRs. Follow local priority and label rules. Record the worktree, branch and owned paths on the issue.
-3. Preview each mutation without `--apply`. Before adding `--apply`, ask the user about any write they have not already authorized. A preview checks no server permissions or fields. Read back the changed object independently, including its URL and affected fields. After a timeout check for an existing result before retrying.
+## Setup and administration
 
-| Job | Mutation |
-|---|---|
-| File or edit an issue | `issueCreate` with team, project, initial state and title, or `issueUpdate` with its UUID and changed fields |
-| Change state and labels | `issueUpdate` with `stateId`, `addedLabelIds` or `removedLabelIds`. Preserve unrelated labels. |
-| Comment or connect issues | `commentCreate` with issue ID and body, or `issueRelationCreate` with both IDs and direction. Check which issue is blocked. |
-| Attach a PR | `attachmentLinkURL` with issue ID and PR URL. Check existing attachments first. |
+Use a scoped user-provisioned key in a trusted environment without a `LINEAR_API_URL` override. Check `viewer.organization` before writing. Never expose credentials. In cloud sessions stop unless the runner securely injects the key.
 
-## Workspace settings
-
-Inspect unfamiliar inputs before writing, for example `{ __type(name: "CustomViewCreateInput") { inputFields { name } } }`.
-
-- Read `customViews` and check owner, sharing and filter. Use `customViewCreate`, `customViewUpdate` or `customViewDelete`. For board layout, grouping and order use `viewPreferencesCreate` or `viewPreferencesUpdate` on the intended view.
-- Read the team's states, types and positions. Use `workflowStateCreate` or `workflowStateUpdate` for statuses. Configure GitHub PR auto-status rules in team workflow settings.
-- Before moving issues, add the destination team to the project and map states and labels. Preserve UUIDs and record old and new keys. Recheck webhook scope, filters, saved views and fallback schedules. Test routing without launching workers.
+- Check ownership, sharing and filters before changing `customViews`. Use `customViewCreate`, `customViewUpdate`, `customViewDelete`, and `viewPreferencesCreate` or `viewPreferencesUpdate` for board layout, grouping and order.
+- Use `workflowStateCreate` or `workflowStateUpdate` for team statuses. Configure PR auto-status in team workflow settings.
+- Before moving issues, add the destination team and map states and labels. Preserve UUIDs, record old and new keys, and test webhook, view and schedule routing without launching workers. Leave unmapped issues for review.

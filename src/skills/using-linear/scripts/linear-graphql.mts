@@ -10,8 +10,13 @@ const OUTPUT_LIMIT_BYTES = 120_000; // cap huge introspection/list responses so 
 const HELP = `Run a Linear GraphQL query or mutation using LINEAR_API_KEY.
 Queries run immediately; mutations print a dry-run preview unless --apply is passed.
 
+  node linear-graphql.mjs queue <project UUID or exact name> [--json]
+  node linear-graphql.mjs read <issue key or UUID>... [--states] [--json]
   node linear-graphql.mjs (--query <gql> | --file <path>) [--vars <json>] [--apply] [--json]
 
+queue           Open issues by milestone and priority, including active blockers
+read            Up to five issues with descriptions and comments
+--states        Include workflow state IDs with read
 --query <gql>   Inline GraphQL query or mutation
 --file <path>   Read the GraphQL document from a UTF-8 file
 --vars <json>   JSON object of GraphQL variables (default: {})
@@ -70,6 +75,141 @@ function formatOutput(value: unknown, compact: boolean): { text: string; truncat
   return { text: `${clipped}\n... [truncated at ${OUTPUT_LIMIT_BYTES} bytes]`, truncated: true };
 }
 
+type Page<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor?: string } };
+type Issue = {
+  identifier: string;
+  title: string;
+  priority: number;
+  state: { name: string };
+  assignee: { name: string } | null;
+  projectMilestone: { name: string; sortOrder: number } | null;
+  labels: Page<{ name: string; parent: { name: string } | null }>;
+  inverseRelations: Page<{ type: string; issue: { identifier: string; state: { type: string } } }>;
+};
+type Detail = Issue & {
+  id: string;
+  description: string | null;
+  project: { id: string; name: string } | null;
+  comments: Page<{ createdAt: string; body: string; user: { name: string } | null }>;
+  team?: { key: string; states: Page<{ name: string; id: string }> };
+};
+
+// Keep nested pages small enough for a full queue under Linear’s query complexity limit.
+const FIELDS = `identifier title priority state { name } assignee { name } projectMilestone { name sortOrder }
+  labels(first: 10) { pageInfo { hasNextPage } nodes { name parent { name } } }
+  inverseRelations(first: 10) { pageInfo { hasNextPage } nodes { type issue { identifier state { type } } } }`;
+
+function complete<T>(page: Page<T>, field: string): T[] {
+  if (page.pageInfo.hasNextPage) throw Error(`Incomplete ${field}. Use --file with a paginated query.`);
+  return page.nodes;
+}
+
+function summary(issue: Issue) {
+  const labels = complete(issue.labels, "labels").map((l) => (l.parent ? `${l.parent.name}=${l.name}` : l.name));
+  const blockedBy = complete(issue.inverseRelations, "relations")
+    .filter((r) => r.type === "blocks" && !["completed", "canceled"].includes(r.issue.state.type))
+    .map((r) => r.issue.identifier);
+  return [
+    issue.identifier,
+    issue.state.name,
+    issue.priority && `P${issue.priority}`,
+    issue.projectMilestone?.name,
+    issue.assignee && `@${issue.assignee.name}`,
+    ...labels,
+    blockedBy.length && `blocked by ${blockedBy.join(",")}`,
+    issue.title,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+type Request = (query: string, variables: Record<string, string | null>) => Promise<unknown>;
+
+async function queue(request: Request, project: string) {
+  const filter = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(project) ? "id" : "name";
+  // Two matches detect ambiguous names. Fetch up to one standard page per request.
+  const query = `query Queue($project: ${filter === "id" ? "ID" : "String"}!, $after: String) {
+    projects(first: 2, filter: { ${filter}: { eq: $project } }) {
+      nodes { id name issues(first: 50, after: $after, filter: {state: {type: {nin: ["completed","canceled"]}}}) {
+        pageInfo { hasNextPage endCursor } nodes { ${FIELDS} }
+      } }
+    }
+  }`;
+  const issues: Issue[] = [];
+  let after: string | null = null;
+  let id: string | undefined;
+  for (;;) {
+    const data = (await request(query, { project, after })) as {
+      projects: { nodes: { id: string; name: string; issues: Page<Issue> }[] };
+    };
+    const [match, duplicate] = data.projects.nodes;
+    if (!match || duplicate || (id && match.id !== id))
+      throw Error("Expected one matching project. Check the name or use its UUID.");
+    id = match.id;
+    issues.push(...match.issues.nodes);
+    const { hasNextPage, endCursor } = match.issues.pageInfo;
+    if (!hasNextPage) {
+      issues.sort(
+        (a, b) =>
+          (a.projectMilestone?.sortOrder ?? Infinity) - (b.projectMilestone?.sortOrder ?? Infinity) ||
+          (a.priority || Infinity) - (b.priority || Infinity) ||
+          a.identifier.localeCompare(b.identifier),
+      );
+      const lines = issues.map(summary);
+      return {
+        data: { project: match.name, id, issues },
+        text: [`${match.name} ${id} (${issues.length} open)`, ...lines].join("\n"),
+      };
+    }
+    if (!endCursor || endCursor === after) throw Error("Incomplete project queue. Check pagination with --file.");
+    after = endCursor;
+  }
+}
+
+async function readIssues(request: Request, keys: string[], states: boolean) {
+  // One standard page of comments per issue keeps the batch bounded.
+  const fields = `${FIELDS} id url description project { name id }
+    comments(first: 50) { pageInfo { hasNextPage } nodes { createdAt user { name } body } }
+    ${states ? "team { key states { pageInfo { hasNextPage } nodes { name id } } }" : ""}`;
+  const args = keys.map((_, i) => `$id${i}: String!`);
+  const selections = keys.map((_, i) => `i${i}: issue(id: $id${i}) { ${fields} }`);
+  const data = (await request(
+    `query Read(${args.join(",")}) { ${selections.join(" ")} }`,
+    Object.fromEntries(keys.map((key, i) => [`id${i}`, key])),
+  )) as Record<string, Detail>;
+  const issues = keys.map((_, i) => {
+    const issue = data[`i${i}`];
+    if (!issue) throw Error(`Issue ${keys[i]} not found. Check the identifier.`);
+    return issue;
+  });
+  const workflows = new Map<string, string>();
+  const text = issues
+    .map((issue) => {
+      const comments = complete(issue.comments, "comments").map(
+        (c) => `Comment ${c.createdAt} ${c.user?.name ?? ""}\n${c.body}`,
+      );
+      if (issue.team)
+        workflows.set(
+          issue.team.key,
+          complete(issue.team.states, "states")
+            .map((s) => `${s.name}=${s.id}`)
+            .join(" "),
+        );
+      return [
+        summary(issue),
+        issue.id,
+        issue.project && `Project ${issue.project.name} ${issue.project.id}`,
+        issue.description,
+        ...comments,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n\n");
+  const statesByTeam = Array.from(workflows, ([key, states]) => `${key} states ${states}`);
+  return { data: issues, text: [text, ...statesByTeam].join("\n") };
+}
+
 export interface RunResult {
   code: number;
   stdout: string;
@@ -77,7 +217,9 @@ export interface RunResult {
 }
 
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env): Promise<RunResult> {
+  let positionals: string[];
   let values: {
+    states?: boolean;
     query?: string;
     file?: string;
     vars?: string;
@@ -86,11 +228,12 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     help?: boolean;
   };
   try {
-    ({ values } = parseArgs({
+    ({ values, positionals } = parseArgs({
       args: argv,
       strict: true,
-      allowPositionals: false,
+      allowPositionals: true,
       options: {
+        states: { type: "boolean" },
         query: { type: "string" },
         file: { type: "string" },
         vars: { type: "string" },
@@ -108,11 +251,32 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     return { code: 0, stdout: `${HELP}\n`, stderr: "" };
   }
 
-  if ((values.query && values.file) || (!values.query && !values.file)) {
+  const [command, ...ids] = positionals;
+  if (command !== undefined) {
+    // Cap batches to keep full descriptions and comment threads within the output budget.
+    const valid =
+      command === "queue"
+        ? ids.length === 1 && !values.states
+        : command === "read" && ids.length >= 1 && ids.length <= 5;
+    if (
+      values.query !== undefined ||
+      values.file !== undefined ||
+      values.vars !== undefined ||
+      values.apply ||
+      ids.some((id) => !id.trim()) ||
+      !valid
+    ) {
+      return {
+        code: 2,
+        stdout: "",
+        stderr: "Expected queue <project> or read <1-5 issue IDs> [--states]. Only --json works with both.\n",
+      };
+    }
+  } else if (values.states || (values.query && values.file) || (!values.query && !values.file)) {
     return {
       code: 2,
       stdout: "",
-      stderr: "Pass exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
+      stderr: "Use queue, read or exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
     };
   }
 
@@ -125,7 +289,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
       return { code: 2, stdout: "", stderr: `Could not read --file "${values.file}": ${message}\n` };
     }
   }
-  if (!query.trim()) {
+  if (!command && !query.trim()) {
     return { code: 2, stdout: "", stderr: "GraphQL document is empty. Provide a query or mutation.\n" };
   }
 
@@ -165,6 +329,40 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
   }
 
   const endpoint = env.LINEAR_API_URL?.trim() || ENDPOINT;
+  if (command) {
+    const request: Request = async (query, variables) => {
+      const response = await post(endpoint, apiKey, query, variables, compact);
+      if ("code" in response) throw Error(response.stderr.trim());
+      if (!response.body.data) throw Error("Expected GraphQL data. Check Linear access.");
+      return response.body.data;
+    };
+    try {
+      const result =
+        command === "queue"
+          ? await queue(request, ids[0] as string)
+          : await readIssues(request, ids, Boolean(values.states));
+      const text = compact ? JSON.stringify(result.data) : result.text;
+      if (Buffer.byteLength(text) > OUTPUT_LIMIT_BYTES)
+        throw Error("Result too large. Request fewer issues or paginate with --file.");
+      return { code: 0, stdout: `${text}\n`, stderr: "" };
+    } catch (error) {
+      return { code: 1, stdout: "", stderr: `${(error as Error).message}\n` };
+    }
+  }
+  const response = await post(endpoint, apiKey, query, variables, compact);
+  if ("code" in response) return response;
+  const formatted = formatOutput(response.body, compact);
+  const note = formatted.truncated ? `Output truncated to ${OUTPUT_LIMIT_BYTES} bytes.\n` : "";
+  return { code: 0, stdout: `${formatted.text}\n`, stderr: note };
+}
+
+async function post(
+  endpoint: string,
+  apiKey: string,
+  query: string,
+  variables: Record<string, unknown>,
+  compact: boolean,
+): Promise<RunResult | { body: { data?: unknown } }> {
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -204,9 +402,8 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     return { code: 1, stdout: `${formatted.text}\n`, stderr: `Linear GraphQL error: ${messages}\n` };
   }
 
-  const formatted = formatOutput(parsedBody ?? rawBody, compact);
-  const note = formatted.truncated ? `Output truncated to ${OUTPUT_LIMIT_BYTES} bytes.\n` : "";
-  return { code: 0, stdout: `${formatted.text}\n`, stderr: note };
+  if (!parsedBody) return { code: 1, stdout: "", stderr: "Invalid Linear response. Expected GraphQL data.\n" };
+  return { body: parsedBody };
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
