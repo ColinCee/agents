@@ -16,7 +16,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a finished change to a merged pull request: checks and proportional review at once, every comment resolved, then the merge. |
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug at its cause: reproduces it first, designs the class of bug away, and verifies where it showed. |
-| [configuring-linear](.agents/skills/configuring-linear/SKILL.md) | by itself | Configures Linear teams, project routing, views and workflows over GraphQL (mutations dry-run without `--apply`). |
+| [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Reads and edits Linear issues, views, boards and workflows through GraphQL. Writes preview by default. |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
 | [stress-testing-designs](.agents/skills/stress-testing-designs/SKILL.md) | on demand, or `/stress-testing-designs` | Runs two independent model families through unbiased research and spikes, anonymized adversarial cross-pollination, constraint grounding, and blind tests. |
