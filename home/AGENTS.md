@@ -15,14 +15,14 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 | Investigating or fixing a bug | `fixing-bugs` |
 | Writing rules, skills or decision records | `recording-learnings` |
 | Reviewing past agent sessions | `reviewing-sessions` |
-| Changing Linear views, boards or workflow statuses | `configuring-linear` |
+| Configuring Linear teams, projects, views or workflows | `configuring-linear` |
 
 ## Doing the work
 
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never ask for, print, commit or unlock a secret; he enters it himself.
 - Private records go in the `notes` repository.
-- Track bugs in Linear (`COL`, one project/repo), reference `COL-<n>` in PRs; run each ticket in its own top-level session.
+- Track bugs by Linear project (default DEV, override ORR), cite current IDs in PRs, one top-level session per ticket.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; merge any second way you find.
 - Write no comments except a brief why the code cannot show.
