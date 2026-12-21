@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -46,6 +46,25 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 test("a skill that keeps the rules passes", () => {
   expect(errors()).toEqual([]);
+});
+
+test("a script that prints nothing when run through a linked skill folder is refused", () => {
+  const compares = `// Samples things.
+import { pathToFileURL } from "node:url";
+if (import.meta.url === pathToFileURL(process.argv[1]).href) console.log("help");
+`;
+  write(join(root, ".agents/skills/sample/scripts/run.mjs"), compares);
+  expect(errors().join("\n")).toMatch(/run\.mjs: --help printed nothing through a linked skill folder/);
+});
+
+test("the validator itself runs through a linked checkout", () => {
+  const linked = join(root, "linked-tools");
+  symlinkSync(import.meta.dirname, linked, "junction");
+  const done = spawnSync(process.execPath, ["--import", "tsx", join(linked, "validate.ts"), "--help"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  expect(done.stdout).toContain("--root");
 });
 
 test("a Python script is refused", () => {

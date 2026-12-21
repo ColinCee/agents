@@ -1,8 +1,17 @@
 // Check this repository against the rules in AGENTS.md and docs/writing-skills.md: every skill, and that no tracked
 // file holds a path in a user folder, or this machine's home folder or git email. Reports only: it changes nothing.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -337,14 +346,28 @@ function checkScripts(root: string, skill: string, fields: Fields, report: Repor
       report.error(at, "writes files with no --apply flag; report by default and write only when the flag is passed");
     if (/\bprocess\.stdin\b|\bnode:readline\b/.test(text))
       report.error(at, "reads typed input; an agent cannot answer. Take an argument");
-    const done = spawnSync(process.execPath, [path, "--help"], {
+    const done = helpThroughLink(skill, rel);
+    if (done.error) report.error(at, `--help did not finish in ${HELP_TIMEOUT_MS / 1000} seconds`);
+    else if (done.status !== 0) report.error(at, `--help ended with exit code ${done.status}`);
+    else if (!done.stdout.trim()) report.error(at, "--help printed nothing through a linked skill folder");
+  }
+}
+
+/** Run a script's --help the way an installed skill runs: the installer links each agent's folder to one real copy, and
+ * Node resolves the link in import.meta.url but not in process.argv. */
+function helpThroughLink(skill: string, script: string) {
+  const temp = mkdtempSync(join(tmpdir(), "linked-skill-"));
+  const linked = join(temp, "skill");
+  try {
+    symlinkSync(resolve(skill), linked, "junction");
+    return spawnSync(process.execPath, [join(linked, script), "--help"], {
       encoding: "utf8",
       timeout: HELP_TIMEOUT_MS,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    if (done.error) report.error(at, `--help did not finish in ${HELP_TIMEOUT_MS / 1000} seconds`);
-    else if (done.status !== 0) report.error(at, `--help ended with exit code ${done.status}`);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 
@@ -467,4 +490,4 @@ function main(): number {
   return errors ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();

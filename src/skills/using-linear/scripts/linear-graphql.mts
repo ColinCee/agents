@@ -1,5 +1,5 @@
 // Query or mutate Linear's GraphQL API using LINEAR_API_KEY; mutations dry-run unless --apply is passed.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -406,7 +406,7 @@ async function post(
   return { body: parsedBody };
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 if (isMain) {
   const result = await run(process.argv.slice(2));
   if (result.stdout) process.stdout.write(result.stdout);
