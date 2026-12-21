@@ -134,6 +134,29 @@ test("wires Antigravity hooks into hooks.json, keeps other hooks, and exits 2 on
   }
 });
 
+test("adds the hook to Codex's hooks.json once, keeps other hooks, and exits 2 on invalid JSON", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const hooksJson = join(home, ".codex", "hooks.json");
+  mkdirSync(join(home, ".codex"));
+  const other = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
+  writeFileSync(hooksJson, JSON.stringify({ hooks: { PreToolUse: [other], Stop: [other] } }));
+  install(home, "--apply");
+  install(home); // exits 0 only when everything matches
+  const { hooks } = JSON.parse(readFileSync(hooksJson, "utf8"));
+  expect(hooks.Stop).toEqual([other]);
+  expect(hooks.PreToolUse).toHaveLength(2);
+  expect(hooks.PreToolUse[0]).toEqual(other);
+  expect(hooks.PreToolUse[1].hooks[0].command).toMatch(/require-skill\.mjs" --codex$/);
+
+  hooks.PreToolUse.reverse();
+  writeFileSync(hooksJson, JSON.stringify({ hooks }));
+  install(home); // a hook that moves loses Codex's trust, so ours stays where it is
+
+  writeFileSync(hooksJson, "{not json");
+  expect(() => install(home, "--apply")).toThrow();
+  expect(readFileSync(hooksJson, "utf8")).toBe("{not json");
+});
+
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude", "hooks"), { recursive: true });

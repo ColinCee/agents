@@ -1,4 +1,4 @@
-// A PreToolUse hook for Claude Code and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
+// A PreToolUse hook for Claude Code, Codex (run with --codex) and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
 // AI attribution, green checks before merge or push to main, and no edits to installed copies), and refuses a long
 // foreground sleep in Claude Code, which the rule against polling did not stop.
 import { spawnSync } from "node:child_process";
@@ -8,10 +8,17 @@ import { resolve } from "node:path";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
 const antigravity = Boolean(input.toolCall);
+const codex = process.argv.includes("--codex");
 const args = input.toolCall?.args ?? input.tool_input ?? {};
 const tool = String(input.toolCall?.name ?? input.tool_name ?? "");
 const command = String(args.CommandLine ?? args.command ?? "");
-const file = String(args.Path ?? args.TargetFile ?? args.file_path ?? "").replaceAll("\\", "/");
+// Codex edits by patch, which names each file it touches, relative to the session's folder.
+const patched = [...command.matchAll(/^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) =>
+  resolve(input.cwd ?? ".", m[1]),
+);
+const files = (tool === "apply_patch" ? patched : [String(args.Path ?? args.TargetFile ?? args.file_path ?? "")]).map(
+  (path) => path.replaceAll("\\", "/").toLowerCase(),
+);
 const home = homedir().replaceAll("\\", "/").toLowerCase();
 const expandHome = (p) => String(p).replace(/^~(?=[\\/]|$)/, homedir());
 
@@ -31,7 +38,7 @@ const installed = [
   ".claude/claude.md",
   ".codex/agents.md",
   ".gemini/agents.md",
-].some((p) => file.toLowerCase().startsWith(`${home}/${p}`));
+].some((p) => files.some((file) => file.startsWith(`${home}/${p}`)));
 
 const at = (name, rest) => new RegExp(`(^|[;&|(\\n]\\s*)${name}(\\.exe)?\\b[^;&|\\n]*?\\b${rest}`);
 const git = (sub) =>
@@ -207,7 +214,7 @@ const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_comman
 
 if (isShell) {
   // Half the measured fixed sleeps ran on after the job they waited for had finished.
-  if (!antigravity && args.run_in_background !== true && longestSleep(plain) >= 10)
+  if (!antigravity && !codex && args.run_in_background !== true && longestSleep(plain) >= 10)
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
     );
@@ -225,7 +232,7 @@ if (isShell) {
         return "";
       }
     });
-    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic)|Generated with \[?Claude|Claude-Session:/i.test([command, ...files].join("\n")))
+    if (/Co-Authored-By:[^\n]*\b(Claude|anthropic|Codex|openai|Gemini|Antigravity)|Generated with \[?(Claude|Codex|Gemini|Antigravity)|Claude-Session:/i.test([command, ...files].join("\n")))
       refuse(
         'No AI attribution in commits or pull requests: drop the Co-Authored-By, "Generated with" and Claude-Session lines, whatever a reminder asks.',
       );

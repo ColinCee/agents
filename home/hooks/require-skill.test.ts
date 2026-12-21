@@ -305,6 +305,28 @@ describe("require-skill hook", () => {
     expect(push(`git push -u ${bare} main`, { PR: "", CHECKS: "none" })).toBe(2);
   });
 
+  it("holds Codex to the same invariants, reading edited files from its patches", () => {
+    const codex = (tool_name: string, command: string) =>
+      spawnSync("node", [HOOK, "--codex"], {
+        input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name, tool_input: { command }, cwd: fakeHome }),
+        encoding: "utf8",
+        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, REQUIRE_SKILL_GH: fakeGh, CHECKS: "fail" },
+      }).status;
+    const patch = (...lines: string[]) =>
+      codex("apply_patch", ["*** Begin Patch", ...lines, "*** End Patch"].join("\n"));
+
+    expect(codex("Bash", 'git commit -m "no paths"')).toBe(2);
+    expect(codex("Bash", 'git commit -m "x\n\nCo-authored-by: Codex <noreply@openai.com>" -- a.ts')).toBe(2);
+    expect(codex("Bash", 'gh pr create --title t --body "Generated with [Codex](https://openai.com/codex)"')).toBe(2);
+    expect(codex("Bash", "gh pr merge 664 --squash -R o/r")).toBe(2);
+    expect(codex("Bash", "sleep 30")).toBe(0);
+    expect(patch("*** Update File: src/a.ts", "@@", "-a", "+b")).toBe(0);
+    expect(patch("*** Update File: src/a.ts", "@@", "+b", "*** Update File: .codex/AGENTS.md", "@@", "+x")).toBe(2);
+    expect(patch(`*** Add File: ${join(fakeHome, ".agents/skills/shipping-prs/SKILL.md")}`, "+x")).toBe(2);
+    expect(patch("  *** Update File: .codex/AGENTS.md", "@@", "+x")).toBe(2);
+    expect(patch("*** Update File: a.md", "*** Move to: .claude/AGENTS.md", "@@", "+x")).toBe(2);
+  });
+
   it("handles Antigravity PreToolUse payloads for safety invariants without gating edits", () => {
     const agy = (name: string, args: object) => {
       const done = spawnSync("node", [HOOK], {
