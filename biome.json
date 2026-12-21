@@ -5,7 +5,7 @@
     "includes": [
       "src/**",
       "tools/**",
-      "tests/**",
+      "home/hooks/**/*.ts",
       "mods/**",
       "*.json",
       "!package-lock.json",

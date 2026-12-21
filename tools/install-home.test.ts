@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 
-const TOOL = resolve(import.meta.dirname, "..", "tools", "install-home.ts");
+const TOOL = resolve(import.meta.dirname, "install-home.ts");
 const HOME = resolve(import.meta.dirname, "..", "home");
 const SHARED = readFileSync(join(HOME, "AGENTS.md"), "utf8");
 const LOCAL = readFileSync(join(HOME, "local.md"), "utf8");
