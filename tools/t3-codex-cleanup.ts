@@ -21,7 +21,7 @@ const SHUTDOWN_TIMEOUT_MS = 4_000; // give codex app-server a moment to flush SQ
 const HELP = `Temporary workaround until T3 handles Codex session cleanup natively (${UPSTREAM_DISCUSSION}).
 Syncs read receipts and archives idle T3 Astra sessions in Codex. Reports only unless --apply is passed.
 
-  npm run t3-codex-cleanup -- [--apply] [--one] [--json]
+  pnpm t3-codex-cleanup [--apply] [--one] [--json]
   node tools/t3-codex-cleanup.ts [--apply] [--one] [--json] [--t3-db PATH] [--codex-db PATH] [--codex-bin PATH]
 
 --apply           Send read-state and archive requests to codex app-server (omitting it reports only)

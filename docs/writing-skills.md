@@ -1,6 +1,6 @@
 # Writing a skill
 
-How to add, write and change a skill in this repository. `npm run validate` checks the mechanical rules in `tools/validate.ts`; this page holds the rest. Repository layout and checks: [AGENTS.md](../AGENTS.md).
+How to add, write and change a skill in this repository. `pnpm validate` checks the mechanical rules in `tools/validate.ts`; this page holds the rest. Repository layout and checks: [AGENTS.md](../AGENTS.md).
 
 ## What earns a place
 

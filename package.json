@@ -2,6 +2,7 @@
   "name": "agents",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=22.18"
   },
@@ -12,10 +13,10 @@
     "fix": "biome check --write .",
     "test": "vitest run",
     "validate": "tsx tools/validate.ts",
-    "check": "npm run typecheck && npm run lint && npm test && npm run validate",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm validate",
     "install-home": "node tools/install-home.ts",
     "t3-codex-cleanup": "tsx tools/t3-codex-cleanup.ts",
-    "install-skills": "echo Skills are now installed by install-home: npm run install-home -- --apply",
+    "install-skills": "echo Skills are now installed by install-home: pnpm install-home --apply",
     "hidden": "tsx tools/run-hidden.ts"
   },
   "devDependencies": {

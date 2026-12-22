@@ -8,7 +8,6 @@
       "home/hooks/**/*.ts",
       "mods/**",
       "*.json",
-      "!package-lock.json",
       "!.agents/skills/**/*.mjs",
       "!mods/**/.claude-plugin/types"
     ]

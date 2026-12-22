@@ -22,11 +22,11 @@ const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md
 (Antigravity only), plugins.json, hooks and skills, and have Codex trust the hook, which it skips otherwise. Three skills
 are fetched from the homelab repository. Reports only unless --apply.
 
-  npm run install-home             # what would change
-  npm run install-home -- --apply  # write it
-  npm run install-home -- --no-scheduled-tasks  # skip Windows Task Scheduler checks/updates
+  pnpm install-home                        # what would change
+  pnpm install-home --apply                # write it
+  pnpm install-home --no-scheduled-tasks  # skip Windows Task Scheduler checks/updates
   node tools/install-home.ts --apply --cloud  # no local.md, for a cloud environment's setup script;
-                                              # plain Node 22, no npm ci
+                                              # plain Node 22, no pnpm
 
 Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 missing source file, invalid JSON, or an error
 from git, Codex or the scheduled task.`;

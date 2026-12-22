@@ -307,6 +307,6 @@ if (isShell) {
   }
 } else if (installed)
   refuse(
-    "This file is an installed copy and the next install overwrites it. Change it in its repo (rules, hooks and most skills: https://github.com/ColinCee/agents; homelab skills: https://github.com/ColinCee/homelab), merge, then in the agents repo run `npm run install-home -- --apply`.",
+    "This file is an installed copy and the next install overwrites it. Change it in its repo (rules, hooks and most skills: https://github.com/ColinCee/agents; homelab skills: https://github.com/ColinCee/homelab), merge, then in the agents repo run `pnpm install-home --apply`.",
   );
 allow();
