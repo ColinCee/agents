@@ -14,7 +14,7 @@ Use this on demand to spot recurring friction in past sessions and put each less
 5. **Give each lesson one home:**
    - Holds for most sessions across projects → `home/AGENTS.md`, once the user agrees (or a hook if prose failed).
    - Seen in one project → that project's `AGENTS.md`.
-   - A skill done wrong, or seen in several projects for one kind of work → that skill's traps/rules.
+   - A skill done wrong, or seen in several projects for one kind of work → the step of that skill it belongs to.
    - The same multi-step job asked repeatedly → a skill candidate.
 
 ## Reading the sessions
