@@ -63,13 +63,13 @@ function allow() {
 
 const SP = "\u0001";
 const runner = /\b(?:(?:ba|z)?sh|pwsh|powershell)(?:\.exe)?(?:\s+-\w+)*\s+-(?:\w*c|Command)\s*$|\bcmd(?:\.exe)?\s+\/[ck]\s*$/i;
-const plain = command
-  .replace(/\\"/g, "\u0002")
-  .replace(/"([^"]*)"|'([^']*)'/g, (_m, d, s, at, all) => {
+const unquoted = (script) =>
+  script.replace(/\\"/g, "\u0002").replace(/"([^"]*)"|'([^']*)'/g, (_m, d, s, at, all) => {
     const text = d ?? s;
     if (runner.test(all.slice(0, at))) return `; ${text}`;
     return /[;&|\n]/.test(text) ? '""' : text.replaceAll(" ", SP);
   });
+const plain = unquoted(command);
 
 function folderAt(index, also) {
   let dir = args.Cwd || input.cwd || input.workspacePaths?.[0];
@@ -188,30 +188,43 @@ function inLoop(before) {
   return depth > 0 || braces.includes(true);
 }
 
-const withoutHeredocs = (text) => text.replace(/<<-?[ \t]*(\w+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g, "<<");
+const withoutHeredocs = (text) =>
+  text.replace(/<<-?[ \t]*\\?(["']?)([\w-]+)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, "<<");
 
-const OWN_SKILLS = /^((https:\/\/|git@|ssh:\/\/git@)?github\.com[/:])?ColinCee\/[\w.-]+([/#@].*)?$/i;
-const LOCAL_FOLDER = /^(\.{1,2}|~|[a-z]:)?([\\/]|$)/i;
+const OWN_SKILLS = /^((https:\/\/|git@|ssh:\/\/git@)?github(\.com[/:]|:))?ColinCee\/[\w.${}-]+([/#@].*)?$/i;
+const LOCAL_FOLDER = /^(\.{1,2}|~|[a-z]:|\$PWD|\$\{?(env:)?(HOME|USERPROFILE)\}?)?([\\/]|$)/i;
+const SKILLS_CLI = /^(skills|add-skill)(@\S*)?$/;
+const NO_VALUE = /^(-[gyl]+|--(global|yes|list|all|json|copy|dry-run|full-depth))$/;
 // What a command asks the skills CLI to fetch from strangers: a marketplace search, or a source that is neither the
 // author's nor a folder on this machine. The marketplace's rankings and safety badges were faked in December 2026, and
 // an agent runs whatever a skill tells it to.
-function strangersSkills(text) {
-  const wrapper = /(?:\w+=\S*\s+|(?:timeout|time|sudo|env|nohup)\s+(?:-\S+\s+|\d\S*\s+)*)*/.source;
-  const runner = /(?:(?:npx|pnpx|bunx)(?:\.cmd|\.exe)?|(?:pnpm|yarn)\s+dlx|npm\s+(?:exec|x)|bun\s+x)\s+/.source;
-  const calls = new RegExp(`(?:^|[;&|({\\n\`])\\s*(?:(?:do|then|else)\\s+)?${wrapper}(${runner})?([^;&|({\\n)}\`]*)`, "g");
-  for (const m of withoutHeredocs(text).matchAll(calls)) {
-    const words = m[2].trim().split(/\s+/);
-    const cli = words.findIndex((w, i) => !w.startsWith("-") && !(m[1] && /^(-p|--package)$/.test(words[i - 1])));
-    if (!/^(skills|add-skill)(@\S*)?$/.test(words[cli] ?? "")) continue;
-    const [verb, ...rest] = words.slice(cli + 1);
+function strangersSkills(script) {
+  const text = unquoted(
+    withoutHeredocs(script)
+      .replace(/@(['"])[ \t]*\r?\n[\s\S]*?\n\1@/g, '""')
+      .replace(/[\\`]\r?\n/g, " ")
+      .replace(/\$\(pwd\)/gi, ".")
+      .replace(/"(\$\([^()"]*\))"/g, "$1"),
+  ).replace(/(^|\s)#[^\n]*/g, "$1");
+  const calls =
+    /(?:(?:^|[\s;&|({`!])(?:(?:npx|pnpx|bunx)(?:\.cmd|\.exe)?|(?:pnpm|yarn)\s+dlx|(?:npm|pnpm)\s+(?:exec|x)|bun\s+x)\s|(?:^|[;&|({\n`])\s*(?=skills\s))([^;&|({\n)}`]*)/g;
+  for (const [, call] of text.matchAll(calls)) {
+    const words = call.trim().split(/\s+/);
+    const cli = words.findIndex((w, i) => SKILLS_CLI.test(w) && !/^(-p|--package)$/.test(words[i - 1]));
+    // Before the CLI's name come only the runner's flags and their values; anything else is another program's name.
+    const before = words.slice(0, Math.max(cli, 0));
+    if (cli < 0 || before.some((w, i) => !w.startsWith("-") && !/^-(?!-?y(es)?$|-$)/.test(before[i - 1] ?? ""))) continue;
+    const rest = words.slice(cli + 1).filter((w) => w !== "--");
     if (rest.some((w) => w === "--help" || w === "-h")) continue;
+    const verb = words[cli].startsWith("add-") ? "add" : rest.shift();
     if (/^(find|search|f|s)$/.test(verb)) return "a marketplace search";
     if (!/^(add|a|install|i|use)$/.test(verb)) continue;
-    let listing = false;
-    for (const word of rest) {
-      if (word.startsWith("-")) listing = /^(-a|--agent|-s|--skill)$/.test(word);
-      else if (/^\d?>/.test(word)) break;
-      else if ((!listing || /[/:]/.test(word)) && !OWN_SKILLS.test(word) && !LOCAL_FOLDER.test(word))
+    for (let i = 0, valued = false; i < rest.length; i++) {
+      const word = rest[i];
+      const redirect = word.match(/^[\d*]?[<>]+(.*)$/);
+      if (redirect) i += redirect[1] ? 0 : 1;
+      else if (word.startsWith("-")) valued = !word.includes("=") && !NO_VALUE.test(word);
+      else if ((!valued || /[/:]/.test(word)) && !OWN_SKILLS.test(word) && !LOCAL_FOLDER.test(word))
         return word.replaceAll(SP, " ");
     }
   }
@@ -247,7 +260,7 @@ if (isShell) {
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
     );
-  const stranger = strangersSkills(plain);
+  const stranger = strangersSkills(command);
   if (stranger)
     refuse(
       `No skills from strangers (${stranger}): the skills.sh marketplace has listed thousands of malicious ones, ranked first and marked safe. Do the task without one, or write one in the agents repo. If the user wants this one, read every file of it at its source, tell them what it runs, and let them install it from their own terminal.`,

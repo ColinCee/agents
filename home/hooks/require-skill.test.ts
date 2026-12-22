@@ -172,6 +172,17 @@ describe("require-skill hook", () => {
       'bash -lc "cd x; npx skills find react"',
       "npx.cmd skills find react",
       "echo $(npx skills find react)",
+      'out="$(npx skills find react)"',
+      "$out = npx skills find discord 2>&1; $out",
+      "npm exec --yes skills@latest -- find react",
+      "cmd /c npx skills find react",
+      "npm run hidden -- npx skills add someone/react-kit -g",
+      "if npx skills find react; then echo found; fi",
+      "echo react | xargs npx skills find",
+      "npx --loglevel error skills find react",
+      "npx skills add \\\n  someone/react-kit",
+      "npx add-skill someone/react-kit",
+      "npx skills add ColinCee/agents -g && npx skills add someone/react-kit",
     ];
     expect(await letThrough(refused)).toEqual([]);
   });
@@ -195,6 +206,15 @@ describe("require-skill hook", () => {
       'rg "npx skills find" docs',
       "cat > notes.md <<'EOF'\nnpx skills add someone/react-kit\nEOF",
       'git commit -m "Block npx skills find" -- a.md',
+      "git commit -m @'\nAgents can't run `npx skills find` any more\n'@ -- a.md",
+      "cat > a.md <<'EOF'\nRun:\nnpx skills add someone/react-kit\nDon't trust it.\nEOF\ngit commit -m 'Add notes' -- a.md",
+      "cat <<'END-DOC' > a.md\nnpx skills find react\nEND-DOC",
+      "npx skills add ColinCee/agents -g -y </dev/null",
+      "npx skills add ColinCee/agents -g -y *> out/log.txt # reinstall ours",
+      "npx skills add ColinCee/agents -g --skill '*' --exclude whiteboarding -y",
+      'npx skills add "$PWD" --list; npx skills add "$(pwd)" --list; npx skills add $HOME/agents --list',
+      "for r in agents homelab; do npx skills add ColinCee/$r -g -y; done",
+      "npx skills add github:ColinCee/agents -g -y",
     ];
     expect(await letThrough(allowed)).toEqual(allowed);
   });
