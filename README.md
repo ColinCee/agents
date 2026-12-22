@@ -15,7 +15,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [recording-learnings](.agents/skills/recording-learnings/SKILL.md) | by itself | Puts each lesson, rule or decision in its one home in git, and keeps `AGENTS.md` short. |
 | [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a finished change to a merged pull request: checks and proportional review at once, every comment resolved, then the merge. |
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
-| [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug at its cause: reproduces it first, designs the class of bug away, and verifies where it showed. |
+| [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug's cause everywhere it occurs: reproduces it first, closes every place that shares it, and stops its return. |
 | [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Lists open work with `queue`, reads issues together with `read` and previews GraphQL edits to issues, views and workflows. |
 | [using-discord](.agents/skills/using-discord/SKILL.md) | by itself | Reads, searches and posts Discord messages with single web requests, so nothing stays running. |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
