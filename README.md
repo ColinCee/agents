@@ -17,6 +17,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug at its cause: reproduces it first, designs the class of bug away, and verifies where it showed. |
 | [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Lists open work with `queue`, reads issues together with `read` and previews GraphQL edits to issues, views and workflows. |
+| [using-discord](.agents/skills/using-discord/SKILL.md) | by itself | Reads, searches and posts Discord messages with single web requests, so nothing stays running. |
 | [reviewing-sessions](.agents/skills/reviewing-sessions/SKILL.md) | on demand, or `/reviewing-sessions` | Reads past Claude Code sessions to spot recurring corrections and broken rules, then puts each lesson in its one home. |
 | [unslopping-repos](.agents/skills/unslopping-repos/SKILL.md) | on demand, or `/unslopping-repos` | Cleans up AI-generated clutter and dead code across a repository. |
 | [stress-testing-designs](.agents/skills/stress-testing-designs/SKILL.md) | on demand, or `/stress-testing-designs` | Three model families independently propose solutions by default. Fresh reviewers challenge the anonymous proposals and check the experiments behind the decision. |

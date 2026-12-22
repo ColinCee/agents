@@ -1,0 +1,5 @@
+silent
+show-error
+variable = %DISCORD_BOT_TOKEN
+expand-header = "Authorization: Bot {{DISCORD_BOT_TOKEN}}"
+user-agent = "DiscordBot (https://discord.com, 10)"
