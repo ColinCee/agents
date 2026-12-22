@@ -32,7 +32,7 @@ The author's machines run `npm run install-skills` after a skill changes: it ins
 
 [home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and third-party Claude Code plugins. Install: `npm run install-home -- --apply`.
 
-That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) for Claude Code, Codex and Antigravity (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, no edits to installed copies, and no long foreground sleeps in Claude Code). Codex skips a new or changed hook until you trust it in `/hooks`. The install turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`.
+That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) for Claude Code, Codex and Antigravity (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, no edits to installed copies, and no long foreground sleeps in Claude Code). Codex skips a new or changed hook until you trust it in `/hooks`. The install turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`. On Windows with T3 Code installed, it also registers [tools/t3-codex-cleanup.ts](tools/t3-codex-cleanup.ts) as a temporary scheduled task until [T3 handles Codex session archiving natively](https://github.com/pingdotgg/t3code/discussions/62290).
 
 A cloud environment (claude.ai) starts each session from a fresh container, so its setup script runs the same installs, with `--cloud` (skipping `local.md`):
 

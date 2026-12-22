@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
+import { hiddenNodeVbs, scheduledTaskMatches } from "./install-home.js";
 
 const TOOL = resolve(import.meta.dirname, "install-home.ts");
 const HOME = resolve(import.meta.dirname, "..", "home");
@@ -20,7 +21,7 @@ test("the rules stay under the line limit", () => {
 
 // homedir() reads HOME on macOS and Linux and USERPROFILE on Windows; set both to an empty folder.
 function install(home: string, ...args: string[]): void {
-  execFileSync(process.execPath, ["--import", "tsx", TOOL, ...args], {
+  execFileSync(process.execPath, ["--import", "tsx", TOOL, "--no-scheduled-tasks", ...args], {
     env: { ...process.env, HOME: home, USERPROFILE: home },
     stdio: "pipe",
     windowsHide: true,
@@ -198,3 +199,57 @@ test.skipIf(process.platform === "win32")("replaces a CLAUDE.md link without wri
   expect(lstatSync(join(home, ".claude", "CLAUDE.md")).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
 });
+
+test("builds a hidden WSH launcher and matches Windows scheduled task state case-insensitively", () => {
+  const vbs = hiddenNodeVbs("C:\\Program Files\\nodejs\\node.exe", "D:\\t3\\t3-codex-cleanup.ts");
+  expect(vbs).toContain("https://github.com/pingdotgg/t3code/discussions/62290");
+  expect(vbs).toContain(
+    'sh.Run("""C:\\Program Files\\nodejs\\node.exe"" ""D:\\t3\\t3-codex-cleanup.ts"" --apply", 0, True)',
+  );
+
+  const want = {
+    execute: "C:\\Windows\\System32\\wscript.exe",
+    arguments: '//B //Nologo "D:\\t3\\run-hidden.vbs"',
+    description: "Temporary workaround",
+  };
+  expect(scheduledTaskMatches({ exists: false }, want)).toBe(false);
+  expect(
+    scheduledTaskMatches(
+      {
+        exists: true,
+        execute: "c:\\windows\\system32\\wscript.exe",
+        arguments: '//b //nologo "d:\\t3\\run-hidden.vbs"',
+        description: "Temporary workaround",
+      },
+      want,
+    ),
+  ).toBe(true);
+  expect(
+    scheduledTaskMatches({ exists: true, execute: want.execute, arguments: want.arguments, description: "" }, want),
+  ).toBe(false);
+});
+
+test.skipIf(process.platform !== "win32")(
+  "installs the temporary Windows T3-to-Codex cleanup when ~/.t3/userdata exists, retires archive.py, and skips on --cloud",
+  () => {
+    const home = mkdtempSync(join(tmpdir(), "install-home-"));
+    mkdirSync(join(home, ".t3", "userdata"), { recursive: true });
+    const cleanupDir = join(home, "AppData", "Local", "T3CodexArchive");
+    mkdirSync(join(cleanupDir, "__pycache__"), { recursive: true });
+    writeFileSync(join(cleanupDir, "archive.py"), "# old\n");
+
+    // --cloud skips the local Windows cleanup even if ~/.t3/userdata exists.
+    install(home, "--apply", "--cloud");
+    expect(existsSync(join(cleanupDir, "t3-codex-cleanup.ts"))).toBe(false);
+    expect(existsSync(join(cleanupDir, "archive.py"))).toBe(true);
+
+    install(home, "--apply");
+    expect(existsSync(join(cleanupDir, "archive.py"))).toBe(false);
+    expect(existsSync(join(cleanupDir, "__pycache__"))).toBe(false);
+    expect(readFileSync(join(cleanupDir, "t3-codex-cleanup.ts"), "utf8")).toBe(
+      readFileSync(resolve(import.meta.dirname, "t3-codex-cleanup.ts"), "utf8"),
+    );
+    expect(readFileSync(join(cleanupDir, "run-hidden.vbs"), "utf8")).toContain("t3-codex-cleanup.ts");
+    install(home);
+  },
+);
