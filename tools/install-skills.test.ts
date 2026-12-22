@@ -82,24 +82,51 @@ test("removing a skill leaves what the user put in its place for Claude Code", (
   expect(read(home, ".claude", "skills", "retired", "personal.md")).toBe("mine");
 });
 
-test("takes over from the skills CLI, removing what it installed that has since left the repositories", () => {
+test.each([
+  ["", ".agents/.skill-lock.json"],
+  ["state", "state/skills/.skill-lock.json"],
+])(
+  "takes over from the skills CLI, whose lock is in %j, and removes only what these repositories dropped",
+  (state, lock) => {
+    const home = newFolder();
+    const env = { XDG_STATE_HOME: state && join(home, state) };
+    const [shared, claude] = [join(home, ".agents", "skills"), join(home, ".claude", "skills")];
+    const skills = {
+      retired: { source: "ColinCee/agents" },
+      "fixing-bugs": { source: "ColinCee/agents" },
+      private: { source: "ColinCee/another" },
+      theirs: { source: "someone/else" },
+    };
+    mkdirSync(claude, { recursive: true });
+    for (const name of Object.keys(skills)) {
+      write(join(shared, name, "SKILL.md"), "old");
+      symlinkSync(join(shared, name), join(claude, name), "junction");
+    }
+    write(join(home, lock), JSON.stringify({ skills }));
+    expect(run(home, [], env).out).toContain("would remove skill retired");
+    expect(run(home, ["--apply"], env).status).toBe(0);
+    expect(readdirSync(shared)).not.toContain("retired");
+    expect(readdirSync(claude)).not.toContain("retired");
+    for (const name of ["private", "theirs"]) expect(read(claude, name, "SKILL.md")).toBe("old");
+    expect(read(claude, "fixing-bugs", "SKILL.md")).toContain("name: fixing-bugs");
+    expect(existsSync(join(home, ".agents", "skills-replaced"))).toBe(false);
+    expect(run(home, [], env).status).toBe(0);
+  },
+);
+
+test("handles links the user made: keeps one of a removed skill's name, repairs one a new copy breaks", () => {
   const home = newFolder();
   const [shared, claude] = [join(home, ".agents", "skills"), join(home, ".claude", "skills")];
-  const source = (name: string) => ({ source: name === "theirs" ? "someone/else" : "ColinCee/agents" });
+  write(join(home, ".agents", "installed-skills.json"), '["retired"]');
+  write(join(shared, "retired", "SKILL.md"), "old");
+  write(join(home, "mine", "SKILL.md"), "mine");
   mkdirSync(claude, { recursive: true });
-  for (const name of ["retired", "theirs", "fixing-bugs"]) {
-    write(join(shared, name, "SKILL.md"), "old");
-    symlinkSync(join(shared, name), join(claude, name), "junction");
-  }
-  const skills = { retired: source("retired"), theirs: source("theirs"), "fixing-bugs": source("fixing-bugs") };
-  write(join(home, ".agents", ".skill-lock.json"), JSON.stringify({ skills }));
-  expect(run(home, []).out).toContain("would remove skill retired");
+  symlinkSync(join(home, "offline"), join(claude, "retired"), "junction");
+  for (const root of [shared, claude]) symlinkSync(join(home, "mine"), join(root, "fixing-bugs"), "junction");
   expect(run(home, ["--apply"]).status).toBe(0);
-  expect(readdirSync(shared)).not.toContain("retired");
-  expect(readdirSync(claude)).not.toContain("retired");
-  expect(read(claude, "theirs", "SKILL.md")).toBe("old");
+  expect(readdirSync(claude)).toContain("retired");
   expect(read(claude, "fixing-bugs", "SKILL.md")).toContain("name: fixing-bugs");
-  expect(existsSync(join(home, ".agents", "skills-replaced"))).toBe(false);
+  expect(read(home, "mine", "SKILL.md")).toBe("mine");
   expect(run(home, []).status).toBe(0);
 });
 

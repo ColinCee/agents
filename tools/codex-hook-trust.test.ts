@@ -10,7 +10,7 @@ test("has Codex trust our hook and no other, and again once its entry changes", 
   const home = newFolder();
   const hooksJson = join(home, ".codex", "hooks.json");
   const other = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
-  // Our command under another event runs too late to refuse anything, so its trust must not count.
+  // Our command after a tool call, or for other tools only, refuses nothing, so its trust must not count.
   const command = `node "${join(home, ".claude", "hooks", "require-skill.mjs").replaceAll("\\", "/")}" --codex`;
   const late = { matcher: "^(Bash|apply_patch)$", hooks: [{ type: "command", command, timeout: 60 }] };
   write(hooksJson, JSON.stringify({ hooks: { PostToolUse: [late], PreToolUse: [other] } }));
@@ -22,9 +22,11 @@ test("has Codex trust our hook and no other, and again once its entry changes", 
 
   const config = JSON.parse(readFileSync(hooksJson, "utf8"));
   config.hooks.PreToolUse[1].matcher = "^Bash$";
+  config.hooks.PreToolUse.push({ ...late, matcher: "^read_file$" });
   write(hooksJson, JSON.stringify(config));
   expect(run(home, []).status).toBe(1);
   expect(run(home, ["--apply"]).status).toBe(0);
+  expect(trusted()).toEqual(["PreToolUse:1"]);
   expect(run(home, []).status).toBe(0);
 });
 

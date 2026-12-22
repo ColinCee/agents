@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmdirSync,
@@ -17,7 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 export const SHARED_SKILLS = join(homedir(), ".agents", "skills");
 export const CLAUDE_SKILLS = join(homedir(), ".claude", "skills");
@@ -98,7 +99,9 @@ function installedBySkillsCli(): string[] {
   const lock = state ? join(state, "skills", ".skill-lock.json") : join(homedir(), ".agents", ".skill-lock.json");
   if (!existsSync(lock)) return [];
   const { skills = {} } = JSON.parse(readFileSync(lock, "utf8")) as { skills?: Record<string, { source?: string }> };
-  return Object.keys(skills).filter((name) => NAME.test(name) && skills[name]?.source?.startsWith("ColinCee/"));
+  return Object.keys(skills).filter(
+    (name) => NAME.test(name) && /^ColinCee\/(agents|homelab)$/.test(skills[name]?.source ?? ""),
+  );
 }
 
 function installedNames(): string[] {
@@ -146,9 +149,10 @@ function replace(name: string, files: Files, ours: boolean): void {
 
 /** Remove a skill of ours, and its link only: a real folder there, or a link elsewhere, is the user's. */
 function remove(name: string): void {
-  rmSync(join(SHARED_SKILLS, name), { recursive: true, force: true, maxRetries: 3 });
-  const path = join(CLAUDE_SKILLS, name);
-  if (isThere(path) && lstatSync(path).isSymbolicLink() && !existsSync(path)) rmSync(path);
+  const [link, target] = [join(CLAUDE_SKILLS, name), join(SHARED_SKILLS, name)];
+  if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink())
+    if (linked(name) || resolve(CLAUDE_SKILLS, readlinkSync(link)) === target) rmSync(link);
+  rmSync(target, { recursive: true, force: true, maxRetries: 3 });
 }
 
 function link(name: string): void {
@@ -191,7 +195,8 @@ export function planSkills(repo: string): SkillPlan {
     apply() {
       for (const name of gone) remove(name);
       for (const name of changed.keys()) replace(name, want.get(name) as Files, before.includes(name));
-      for (const name of unlinked) link(name);
+      // All of them: replacing a skill that was itself a link breaks a link that agreed with it before.
+      for (const name of names) link(name);
       if (!listed) {
         mkdirSync(dirname(LIST), { recursive: true });
         writeFileSync(LIST, `${JSON.stringify(names, null, 2)}\n`);

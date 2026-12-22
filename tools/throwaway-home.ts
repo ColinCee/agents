@@ -78,6 +78,7 @@ export function run(
       USERPROFILE: home,
       AGENTS_HOMELAB_REPO: homelab,
       AGENTS_CODEX: codex,
+      XDG_STATE_HOME: "",
       ...env,
     },
     windowsHide: true,
