@@ -6,7 +6,7 @@ How to add, write and change a skill in this repository. `npm run validate` chec
 
 Fewer skills is better. Every installed skill's description costs context, a loaded skill costs its whole body, a skill can make an agent worse (in published tests about one task in five did worse with one, and a skill that helped one model hurt another), and how several skills interact is unknown. So a skill is added only when all six are true, and deleted when it stops earning its place:
 
-0. **No good one exists already.** Search [skills.sh](https://skills.sh) first. A skill of someone else's that does the job goes in the list in `README.md`, with its install command, and is not copied here.
+0. **No good one exists already.** Look only in repositories of publishers the user already trusts, never by searching skills.sh: its rankings and safety badges have been faked to spread malware. Read every file before the user installs it. A skill of someone else's that does the job goes in the list in `README.md`, with its install command, and is not copied here.
 1. **It came from real work.** The same steps or the same corrections turned up in at least three sessions. A skill written from general knowledge says what the agent already knows.
 2. **The agent does worse without it.** Run the task with no skill first. If the result is already good, there is nothing to add. What "worse" means depends on the kind of skill:
    - A **fix** is loaded by the agent when its description matches, and stops a mistake (`fixing-bugs`). Worse: the agent makes the mistake.

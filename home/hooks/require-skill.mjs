@@ -1,6 +1,7 @@
 // A PreToolUse hook for Claude Code, Codex (run with --codex) and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
-// AI attribution, green checks before merge or push to main, and no edits to installed copies), and refuses a long
-// foreground sleep in Claude Code, which the rule against polling did not stop.
+// AI attribution, green checks before merge or push to main, no edits to installed copies, and no skills searched for on
+// or installed from the public marketplace), and refuses a long foreground sleep in Claude Code, which the rule against
+// polling did not stop.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -187,12 +188,40 @@ function inLoop(before) {
   return depth > 0 || braces.includes(true);
 }
 
+const withoutHeredocs = (text) => text.replace(/<<-?[ \t]*(\w+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g, "<<");
+
+const OWN_SKILLS = /^((https:\/\/|git@|ssh:\/\/git@)?github\.com[/:])?ColinCee\/[\w.-]+([/#@].*)?$/i;
+const LOCAL_FOLDER = /^(\.{1,2}|~|[a-z]:)?([\\/]|$)/i;
+// What a command asks the skills CLI to fetch from strangers: a marketplace search, or a source that is neither the
+// author's nor a folder on this machine. The marketplace's rankings and safety badges were faked in December 2026, and
+// an agent runs whatever a skill tells it to.
+function strangersSkills(text) {
+  const wrapper = /(?:\w+=\S*\s+|(?:timeout|time|sudo|env|nohup)\s+(?:-\S+\s+|\d\S*\s+)*)*/.source;
+  const runner = /(?:(?:npx|pnpx|bunx)(?:\.cmd|\.exe)?|(?:pnpm|yarn)\s+dlx|npm\s+(?:exec|x)|bun\s+x)\s+/.source;
+  const calls = new RegExp(`(?:^|[;&|({\\n\`])\\s*(?:(?:do|then|else)\\s+)?${wrapper}(${runner})?([^;&|({\\n)}\`]*)`, "g");
+  for (const m of withoutHeredocs(text).matchAll(calls)) {
+    const words = m[2].trim().split(/\s+/);
+    const cli = words.findIndex((w, i) => !w.startsWith("-") && !(m[1] && /^(-p|--package)$/.test(words[i - 1])));
+    if (!/^(skills|add-skill)(@\S*)?$/.test(words[cli] ?? "")) continue;
+    const [verb, ...rest] = words.slice(cli + 1);
+    if (rest.some((w) => w === "--help" || w === "-h")) continue;
+    if (/^(find|search|f|s)$/.test(verb)) return "a marketplace search";
+    if (!/^(add|a|install|i|use)$/.test(verb)) continue;
+    let listing = false;
+    for (const word of rest) {
+      if (word.startsWith("-")) listing = /^(-a|--agent|-s|--skill)$/.test(word);
+      else if (/^\d?>/.test(word)) break;
+      else if ((!listing || /[/:]/.test(word)) && !OWN_SKILLS.test(word) && !LOCAL_FOLDER.test(word))
+        return word.replaceAll(SP, " ");
+    }
+  }
+}
+
 // The longest fixed sleep a command waits in the foreground, in seconds: `sleep 240`, `sleep 4m`,
 // `Start-Sleep -Milliseconds 20000`. A loop that checks its condition wakes within one sleep of it, so a sleep in a
 // loop body counts only from a minute up; heredoc bodies and backgrounded groups do not wait.
 function longestSleep(command) {
-  const text = command
-    .replace(/<<-?[ \t]*(\w+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g, "<<")
+  const text = withoutHeredocs(command)
     .replace(/\([^()]*\)[ \t]*&(?!&)/g, "")
     .replace(/\bStart-Job[ \t]*\{[^{}]*\}/gi, "");
   let most = 0;
@@ -217,6 +246,11 @@ if (isShell) {
   if (!antigravity && !codex && args.run_in_background !== true && longestSleep(plain) >= 10)
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
+    );
+  const stranger = strangersSkills(plain);
+  if (stranger)
+    refuse(
+      `No skills from strangers (${stranger}): the skills.sh marketplace has listed thousands of malicious ones, ranked first and marked safe. Do the task without one, or write one in the agents repo. If the user wants this one, read every file of it at its source, tell them what it runs, and let them install it from their own terminal.`,
     );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))))
