@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -85,6 +85,21 @@ function hook(tool_name: string, tool_input: object, transcript = empty, env: ob
 }
 const run = (...args: Parameters<typeof hook>): number | null => hook(...args).status;
 
+/** The commands the hook lets through, asked all at once: one process each, in turn, takes most of a minute. */
+async function letThrough(commands: string[]): Promise<string[]> {
+  const statuses = await Promise.all(
+    commands.map(
+      (command) =>
+        new Promise((done) => {
+          const child = spawn("node", [HOOK], { env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome } });
+          child.on("close", done);
+          child.stdin.end(JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir }));
+        }),
+    ),
+  );
+  return commands.filter((_, i) => statuses[i] === 0);
+}
+
 describe("require-skill hook", () => {
   it("refuses a commit that names no paths, as agents ran it in a shared checkout", () => {
     expect(run("Bash", { command: 'git add docs/a.md && git commit -m "Fix the doc"' })).toBe(2);
@@ -133,6 +148,75 @@ describe("require-skill hook", () => {
     expect(run("Edit", { file_path: "D:\\repo\\src\\a.ts" })).toBe(0);
     expect(run("Edit", { file_path: "D:\\repo\\AGENTS.md" })).toBe(0);
     expect(run("PowerShell", { command: 'hyperfine "npm test"' })).toBe(0);
+  });
+
+  it("refuses marketplace searches and strangers' skills, as a search on 22 Dec listed 8 malicious-looking ones", async () => {
+    const refused = [
+      "npx --yes skills@1.11.0 find discord 2>&1 | head -40; git status",
+      "npx skills search react",
+      "npx -y skills@latest find",
+      "npx skills add vercel-labs/agent-skills",
+      "npx skills add https://github.com/someone/react-kit --skill x -g -y",
+      "npx skills add https://shadcn-tokens-ui.surge.sh",
+      "npx skills add -g -y notion",
+      "npx skills add -a codex --skill x -g someone/react-kit",
+      'npx skills add "someone/react-kit"',
+      "npx skills add ColinCee-kit/agents",
+      "npx skills use someone/react-kit@x | claude",
+      "npx -p skills skills i someone/react-kit",
+      "npm exec -- skills add someone/react-kit",
+      "pnpm dlx skills add someone/react-kit",
+      "bunx skills a someone/react-kit",
+      "cd /tmp && CI=1 timeout 60 npx skills find react",
+      "for q in a b; do npx skills find $q; done",
+      'bash -lc "cd x; npx skills find react"',
+      "npx.cmd skills find react",
+      "echo $(npx skills find react)",
+      'out="$(npx skills find react)"',
+      "$out = npx skills find discord 2>&1; $out",
+      "npm exec --yes skills@latest -- find react",
+      "cmd /c npx skills find react",
+      "npm run hidden -- npx skills add someone/react-kit -g",
+      "if npx skills find react; then echo found; fi",
+      "echo react | xargs npx skills find",
+      "npx --loglevel error skills find react",
+      "npx skills add \\\n  someone/react-kit",
+      "npx add-skill someone/react-kit",
+      "npx skills add ColinCee/agents -g && npx skills add someone/react-kit",
+    ];
+    expect(await letThrough(refused)).toEqual([]);
+  });
+
+  it("lets the author's skills, local folders and the CLI's other commands through", async () => {
+    const install = JSON.parse(readFileSync(resolve(__dirname, "..", "..", "package.json"), "utf8"));
+    const allowed = [
+      install.scripts["install-skills"],
+      "npm run install-skills",
+      "npx skills add ColinCee/agents --global --skill '*' --agent claude-code",
+      "npx skills add https://github.com/ColinCee/agents.git -g",
+      "npx --yes skills@1.11.0 add . --list",
+      'npx skills add "D:/Claude Projects/agents" -a codex --skill whiteboarding -y 2>&1',
+      "npx skills add --help",
+      "npx skills list -g",
+      "npx skills remove -g someone/react-kit",
+      "npx skills install",
+      "npx skills update -g",
+      "npx vitest run skills add",
+      "ls skills find",
+      'rg "npx skills find" docs',
+      "cat > notes.md <<'EOF'\nnpx skills add someone/react-kit\nEOF",
+      'git commit -m "Block npx skills find" -- a.md',
+      "git commit -m @'\nAgents can't run `npx skills find` any more\n'@ -- a.md",
+      "cat > a.md <<'EOF'\nRun:\nnpx skills add someone/react-kit\nDon't trust it.\nEOF\ngit commit -m 'Add notes' -- a.md",
+      "cat <<'END-DOC' > a.md\nnpx skills find react\nEND-DOC",
+      "npx skills add ColinCee/agents -g -y </dev/null",
+      "npx skills add ColinCee/agents -g -y *> out/log.txt # reinstall ours",
+      "npx skills add ColinCee/agents -g --skill '*' --exclude whiteboarding -y",
+      'npx skills add "$PWD" --list; npx skills add "$(pwd)" --list; npx skills add $HOME/agents --list',
+      "for r in agents homelab; do npx skills add ColinCee/$r -g -y; done",
+      "npx skills add github:ColinCee/agents -g -y",
+    ];
+    expect(await letThrough(allowed)).toEqual(allowed);
   });
 
   it("refuses a long foreground sleep, as agents polled background jobs with it", () => {
@@ -319,6 +403,7 @@ describe("require-skill hook", () => {
     expect(codex("Bash", 'git commit -m "x\n\nCo-authored-by: Codex <noreply@openai.com>" -- a.ts')).toBe(2);
     expect(codex("Bash", 'gh pr create --title t --body "Generated with [Codex](https://openai.com/codex)"')).toBe(2);
     expect(codex("Bash", "gh pr merge 664 --squash -R o/r")).toBe(2);
+    expect(codex("Bash", "npx skills find react")).toBe(2);
     expect(codex("Bash", "sleep 30")).toBe(0);
     expect(patch("*** Update File: src/a.ts", "@@", "-a", "+b")).toBe(0);
     expect(patch("*** Update File: src/a.ts", "@@", "+b", "*** Update File: .codex/AGENTS.md", "@@", "+x")).toBe(2);
@@ -344,6 +429,7 @@ describe("require-skill hook", () => {
 
     expect(agy("run_command", { CommandLine: 'git commit -m "no paths"' }).decision).toBe("deny");
     expect(agy("run_command", { CommandLine: 'git commit -m "ok" -- docs/a.md' })).toEqual({ decision: "allow" });
+    expect(agy("run_command", { CommandLine: "npx skills find react" }).decision).toBe("deny");
     expect(agy("edit_file", { Path: "D:\\repo\\src\\a.ts" })).toEqual({ decision: "allow" });
     expect(agy("replace_file_content", { TargetFile: "D:\\repo\\README.md" })).toEqual({ decision: "allow" });
     expect(agy("write_file", { Path: "D:\\repo\\brand-new.ts" })).toEqual({ decision: "allow" });

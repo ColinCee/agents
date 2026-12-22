@@ -1,6 +1,7 @@
 // A PreToolUse hook for Claude Code, Codex (run with --codex) and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
-// AI attribution, green checks before merge or push to main, and no edits to installed copies), and refuses a long
-// foreground sleep in Claude Code, which the rule against polling did not stop.
+// AI attribution, green checks before merge or push to main, no edits to installed copies, and no skills searched for on
+// or installed from the public marketplace), and refuses a long foreground sleep in Claude Code, which the rule against
+// polling did not stop.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -62,13 +63,13 @@ function allow() {
 
 const SP = "\u0001";
 const runner = /\b(?:(?:ba|z)?sh|pwsh|powershell)(?:\.exe)?(?:\s+-\w+)*\s+-(?:\w*c|Command)\s*$|\bcmd(?:\.exe)?\s+\/[ck]\s*$/i;
-const plain = command
-  .replace(/\\"/g, "\u0002")
-  .replace(/"([^"]*)"|'([^']*)'/g, (_m, d, s, at, all) => {
+const unquoted = (script) =>
+  script.replace(/\\"/g, "\u0002").replace(/"([^"]*)"|'([^']*)'/g, (_m, d, s, at, all) => {
     const text = d ?? s;
     if (runner.test(all.slice(0, at))) return `; ${text}`;
     return /[;&|\n]/.test(text) ? '""' : text.replaceAll(" ", SP);
   });
+const plain = unquoted(command);
 
 function folderAt(index, also) {
   let dir = args.Cwd || input.cwd || input.workspacePaths?.[0];
@@ -187,12 +188,53 @@ function inLoop(before) {
   return depth > 0 || braces.includes(true);
 }
 
+const withoutHeredocs = (text) =>
+  text.replace(/<<-?[ \t]*\\?(["']?)([\w-]+)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, "<<");
+
+const OWN_SKILLS = /^((https:\/\/|git@|ssh:\/\/git@)?github(\.com[/:]|:))?ColinCee\/[\w.${}-]+([/#@].*)?$/i;
+const LOCAL_FOLDER = /^(\.{1,2}|~|[a-z]:|\$PWD|\$\{?(env:)?(HOME|USERPROFILE)\}?)?([\\/]|$)/i;
+const SKILLS_CLI = /^(skills|add-skill)(@\S*)?$/;
+const NO_VALUE = /^(-[gyl]+|--(global|yes|list|all|json|copy|dry-run|full-depth))$/;
+// What a command asks the skills CLI to fetch from strangers: a marketplace search, or a source that is neither the
+// author's nor a folder on this machine. The marketplace's rankings and safety badges were faked in December 2026, and
+// an agent runs whatever a skill tells it to.
+function strangersSkills(script) {
+  const text = unquoted(
+    withoutHeredocs(script)
+      .replace(/@(['"])[ \t]*\r?\n[\s\S]*?\n\1@/g, '""')
+      .replace(/[\\`]\r?\n/g, " ")
+      .replace(/\$\(pwd\)/gi, ".")
+      .replace(/"(\$\([^()"]*\))"/g, "$1"),
+  ).replace(/(^|\s)#[^\n]*/g, "$1");
+  const calls =
+    /(?:(?:^|[\s;&|({`!])(?:(?:npx|pnpx|bunx)(?:\.cmd|\.exe)?|(?:pnpm|yarn)\s+dlx|(?:npm|pnpm)\s+(?:exec|x)|bun\s+x)\s|(?:^|[;&|({\n`])\s*(?=skills\s))([^;&|({\n)}`]*)/g;
+  for (const [, call] of text.matchAll(calls)) {
+    const words = call.trim().split(/\s+/);
+    const cli = words.findIndex((w, i) => SKILLS_CLI.test(w) && !/^(-p|--package)$/.test(words[i - 1]));
+    // Before the CLI's name come only the runner's flags and their values; anything else is another program's name.
+    const before = words.slice(0, Math.max(cli, 0));
+    if (cli < 0 || before.some((w, i) => !w.startsWith("-") && !/^-(?!-?y(es)?$|-$)/.test(before[i - 1] ?? ""))) continue;
+    const rest = words.slice(cli + 1).filter((w) => w !== "--");
+    if (rest.some((w) => w === "--help" || w === "-h")) continue;
+    const verb = words[cli].startsWith("add-") ? "add" : rest.shift();
+    if (/^(find|search|f|s)$/.test(verb)) return "a marketplace search";
+    if (!/^(add|a|install|i|use)$/.test(verb)) continue;
+    for (let i = 0, valued = false; i < rest.length; i++) {
+      const word = rest[i];
+      const redirect = word.match(/^[\d*]?[<>]+(.*)$/);
+      if (redirect) i += redirect[1] ? 0 : 1;
+      else if (word.startsWith("-")) valued = !word.includes("=") && !NO_VALUE.test(word);
+      else if ((!valued || /[/:]/.test(word)) && !OWN_SKILLS.test(word) && !LOCAL_FOLDER.test(word))
+        return word.replaceAll(SP, " ");
+    }
+  }
+}
+
 // The longest fixed sleep a command waits in the foreground, in seconds: `sleep 240`, `sleep 4m`,
 // `Start-Sleep -Milliseconds 20000`. A loop that checks its condition wakes within one sleep of it, so a sleep in a
 // loop body counts only from a minute up; heredoc bodies and backgrounded groups do not wait.
 function longestSleep(command) {
-  const text = command
-    .replace(/<<-?[ \t]*(\w+)[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*(?=\n|$)/g, "<<")
+  const text = withoutHeredocs(command)
     .replace(/\([^()]*\)[ \t]*&(?!&)/g, "")
     .replace(/\bStart-Job[ \t]*\{[^{}]*\}/gi, "");
   let most = 0;
@@ -217,6 +259,11 @@ if (isShell) {
   if (!antigravity && !codex && args.run_in_background !== true && longestSleep(plain) >= 10)
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
+    );
+  const stranger = strangersSkills(command);
+  if (stranger)
+    refuse(
+      `No skills from strangers (${stranger}): the skills.sh marketplace has listed thousands of malicious ones, ranked first and marked safe. Do the task without one, or write one in the agents repo. If the user wants this one, read every file of it at its source, tell them what it runs, and let them install it from their own terminal.`,
     );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))))
