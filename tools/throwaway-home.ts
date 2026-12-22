@@ -30,7 +30,8 @@ export function homelabRepo(): string {
 }
 
 // Answers as `codex app-server` does: lists the hooks in ~/.codex/hooks.json, plus one from a plugin, and keeps trust in
-// ~/.codex/trust.json. With CODEX_FAKE=refuses it takes the trust and ignores it, and with =broken it exits.
+// ~/.codex/trust.json. With CODEX_FAKE=refuses it takes the trust and ignores it, with =elsewhere it reads
+// another home folder, and with =broken it exits.
 const codex = join(newFolder(), "codex.mjs");
 writeFileSync(
   codex,
@@ -45,7 +46,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   let result = {};
   if (method === "hooks/list") {
     const trust = read("/.codex/trust.json");
-    const hooks = (read("/.codex/hooks.json").hooks?.PreToolUse ?? []).map((entry, i) => ({
+    const file = process.env.CODEX_FAKE === "elsewhere" ? "/elsewhere/hooks.json" : "/.codex/hooks.json";
+    const hooks = (read(file).hooks?.PreToolUse ?? []).map((entry, i) => ({
       key: "hooks.json:" + i, source: "user", enabled: true, command: entry.hooks[0].command,
       currentHash: "hash of " + JSON.stringify(entry),
     }));

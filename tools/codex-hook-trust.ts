@@ -73,9 +73,10 @@ export const codexRunsHook = (command: string): Promise<boolean | undefined> =>
 /** Trust the user's hook with this command, and check that Codex now runs it. */
 export const trustCodexHook = (command: string): Promise<boolean | undefined> =>
   withCodex(async (call) => {
-    const state = Object.fromEntries(
-      (await ourHooks(call, command)).map((hook) => [hook.key, { trusted_hash: hook.currentHash }]),
-    );
+    const hooks = await ourHooks(call, command);
+    if (!hooks.length)
+      throw new Error("Codex does not list the hook; is its home folder somewhere other than ~/.codex?");
+    const state = Object.fromEntries(hooks.map((hook) => [hook.key, { trusted_hash: hook.currentHash }]));
     await call("config/batchWrite", {
       edits: [{ keyPath: "hooks.state", value: state, mergeStrategy: "upsert" }],
       reloadUserConfig: true,

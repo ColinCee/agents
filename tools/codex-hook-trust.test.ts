@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { codexRunsHook } from "./codex-hook-trust.ts";
@@ -29,6 +29,11 @@ test("fails loudly when Codex does not take the trust or cannot be asked", () =>
   const refused = run(newFolder(), ["--apply"], { CODEX_FAKE: "refuses" });
   expect(refused.status).toBe(2);
   expect(refused.out).toContain("check it in /hooks");
+  const home = newFolder();
+  const elsewhere = run(home, ["--apply"], { CODEX_FAKE: "elsewhere" });
+  expect(elsewhere.status).toBe(2);
+  expect(elsewhere.out).toContain("does not list the hook");
+  expect(existsSync(join(home, ".codex", "trust.json"))).toBe(false);
   const broken = run(newFolder(), ["--apply"], { CODEX_FAKE: "broken" });
   expect(broken.status).toBe(2);
   expect(broken.out).toContain("could not ask Codex");
