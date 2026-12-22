@@ -11,7 +11,4 @@ Agents run heavy jobs directly; `run-job` was retired and removed from this repo
 - **Fixed caps or declared sizes:** a command's needs are unknown before it runs, and a cap idles spare cores.
 - **No `--urgent`:** a commit check behind 16 one-core bot jobs waited 157 to 167 s; with it, 0.3 to 0.4 s. Run time cannot tell a check from a sweep (9 s against 23 s), so the caller says which.
 - **pueue, GNU parallel, Slurm, HTCondor:** each needs a daemon or declared sizes, pueue knows nothing of memory, and parallel's memory option does not run on Windows.
-
-## Traps
-
-- Wall-clock speed-budget tests fail under any extra load (2321 against 2300 µs): keep them out of per-commit checks.
+- **Wall-clock speed budgets in per-commit checks:** they fail under any extra load (2321 against 2300 µs).

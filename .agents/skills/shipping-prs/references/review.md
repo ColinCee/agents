@@ -1,33 +1,29 @@
 # Reviewing a change
 
-Fresh agents find what the author did not think of, but only when given the change, not the author's list of what to check: handed that list, they find only what is on it.
+A fresh agent finds what the author did not think of, but only when given the change, not the author's list of what to check.
 
-## Steps
+## Brief
 
-1. **Brief fresh agents** as the skill's step 1 says, adding the paths of the related repositories (those the change reaches: a service it calls or that calls it, infrastructure it runs on, docs kept elsewhere; the description names them) and the skills that fit the change to load first (such as `updating-docs`, `comparing-options`). They run, build and edit what the review needs as step 1 says, then `git worktree remove --force` it, never using `git stash` (every worktree shares one list). The user's own rules still hold, someone else's code runs only with the user's OK, and pushing, posting and merging stay with the author.
-2. **One reviewer covers every angle below**, unless the change adds a dependency, a secret, a network path or a second repository: then one reviewer per angle, at the same time, since one runs out of attention there.
-3. **Each finding** takes the form the skill's step 1 gives, says who it breaks for, and is run when it can be. A change to a skill or agent rules cites what it saw (the sessions, the counts), and reviewers check that evidence, since one session rarely shows the pattern.
+Give the reviewer:
 
-## Angles
+- `<base>...<sha>`, read through git, with anything run in its own `git worktree add <temp> <sha>`, removed after and never using `git stash` (every worktree shares one list)
+- the issue or request verbatim, then the draft description as a file to open only after reading the base code
+- this file, the related repositories' paths and the skills that fit the change
+- the limits: the user's own rules hold, someone else's code runs only with the user's OK, and pushing, posting and merging stay with the author
 
-**Correctness.** Does it do what the description says on every path: failures, empty and odd input, retries, clocks and time zones, concurrency, the first run and the hundredth? Do both sides of every interface (a request and its handler, a writer and its reader, two repositories) agree on names, shapes and limits? Does each `monkeypatch.setattr(module, "name")` or mock target the module that defines the name? On a module that only imported it, it changes nothing and the test passes for the wrong reason.
+One reviewer covers everything below. Use one per angle only when the change adds a dependency, a secret, a network path or a second repository.
 
-**Run it as its users start it**, not only by importing it in a test: from the installed layout (Python: a flat folder of the installed files, with `python -Es`), the script by its own path, the unit or command line that names it. List the run-time paths tests skip and run each: an import inside a function, a file another program runs by name, a string an installer or deploy step checks for.
+Each finding is a line, what breaks and for whom, and a repro that was run when it can be. Report only what would change the code or a doc: an unproven worry is a question, not a finding.
 
-**Design.** Does the change deepen a module (more behind the same interface) or widen an interface (more names other modules must know)? Count the names crossing module lines before and after. Check a `Design:` section's counts and import order against the code, and that the design it dropped really was worse. A load-time import cycle is a finding.
+## What reviewers miss
 
-**Moved code.** Parse each top-level definition the change moves, at base and head (Python: `ast.dump` of each, which leaves out line numbers), and compare. Every difference the description does not list is a finding: a move hides edits from a reader of the diff.
-
-**Root cause, not bandaid (for fixes).** Before opening the description, read the issue or request verbatim and the base code, and list the cause and every place that shares it. Then compare. These block: a place left unfixed, even if the issue names only one or a follow-up covers it, unless the user agreed; a special case or retuned constant where the rule's owner should be read; a test of only the reported case when a class-wide one is possible; a question in the issue left unanswered.
-
-**A new check (a test, lint or gate meant to catch a kind of mistake).** Mistakes its author planted show only that it can fail, since one mind wrote both. Before it ships, the author has an agent of another model family (else a fresh agent, and says so), given the rule but never the check, its tests or examples, write realistic mistakes and correct cases, then runs them all and reports caught out of planted and false alarms out of correct. Close each miss or name it as a limit, then score a fresh blind set, since the first is now the author's own; a rule changed after that score is unscored. A claim resting on self-planted mistakes is a finding. A test of one behaviour needs only to fail with its fix undone.
-
-**One way per job.** Search the repository for each helper, setting and pattern the change adds. Doing a job the project already does another way is a finding: name the existing way, and whether to use it or merge both. So is a convention the change adds or relies on that no check holds every instance to.
-
-**Security and exposure.** Read it as an attacker: what becomes reachable and by whom; what published values reveal if polled over time; where each secret lives, who can read it and what a stolen one can do; whether new code pins dependencies and limits network/file reach; whether a placeholder, default or empty value can be abused before the real one is set; and in a public repository, whether the diff or description names anything private (hosts, addresses, paths, accounts, work projects or people).
-
-**Performance and cost.** Page weight, request count, startup and response time, and any quota or free-tier limit the change adds calls against. What happens when someone sends many requests on purpose?
-
-**Docs, here, in the related repositories and in the user's private notes, if any.** Search each (READMEs, runbooks, design docs, ADRs, `AGENTS.md`, `.agents/skills/`, notes, code comments, PR body) for text describing what changed; each claim the change makes false is a finding, quoting the line and file, and the rest is left alone. Check each claim against the code, not the doc's own wording (`updating-docs`, when installed). Then size: `git diff --stat <base> -- <paths>` over the docs, rules and skills the diff touches. Net lines added are a finding unless the description says in one line why nothing could be reworded, merged or moved out; a new need is a reason, a fix that only adds a line is not.
-
-**Shipping order.** When the change spans repositories or needs a secret, a migration or a setting: does any order of merging and deploying break something in between? Is each step that needs the user named before the merge that depends on it?
+- **Bandaids (blocking).** List the cause and every place that shares it from the issue and base code, then compare. These block: a place left unfixed unless the user agreed, even if a follow-up covers it; a special case or retuned constant where the rule's owner should be read; a test of only the reported case when a class-wide one is possible; a question in the issue left unanswered.
+- **Run it as its users start it,** from the installed layout, not only by importing it in a test. Tests skip an import inside a function, a file another program runs by name, and a string an installer checks for.
+- **Both sides of every interface** (a request and its handler, a writer and its reader, two repositories) agree on names, shapes and limits.
+- **Mocks that change nothing.** `monkeypatch.setattr(module, "name")` must target the module that defines the name.
+- **Moved code.** Compare each moved definition at base and head (Python: `ast.dump`). A difference the description does not list is a finding.
+- **A second way to do a job** the project already does. Name the existing way. Check a `Design:` section's counts against the code.
+- **A new check** (a test, lint or gate meant to catch a kind of mistake). One mind wrote both it and its planted mistakes, so another model family (else a fresh agent), given the rule but not the check, writes realistic mistakes and correct cases. Report caught out of planted and false alarms out of correct. Close each miss or name it as a limit, then score a fresh blind set. A test of one behaviour needs only to fail with its fix undone.
+- **Exposure.** What becomes reachable and by whom, where each secret lives, an empty or default value abused before the real one is set, a free-tier limit someone could exhaust on purpose and, in a public repository, anything private in the diff or description.
+- **Docs the change makes false,** here, in related repositories and in the user's private notes. Quote the line. Net lines added to docs, rules or skills need a reason in the description.
+- **Shipping order.** When it spans repositories or needs a secret, migration or setting: does any order of merging break something in between?
