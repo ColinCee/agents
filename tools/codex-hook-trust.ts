@@ -24,7 +24,7 @@ type Call = (method: string, params: object) => Promise<unknown>;
 const TIMEOUT_MS = 30_000;
 
 /** Run `ask` against Codex's app server, or return undefined when Codex is not installed. */
-async function withCodex<T>(ask: (call: Call) => Promise<T>): Promise<T | undefined> {
+export async function withCodex<T>(ask: (call: Call) => Promise<T>): Promise<T | undefined> {
   const stand = process.env.AGENTS_CODEX;
   const [file, args] = stand ? [process.execPath, [stand]] : ["codex", []];
   const server = spawn(file, [...args, "app-server"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });

@@ -30,8 +30,8 @@ export function homelabRepo(): string {
 }
 
 // Answers as `codex app-server` does: lists the hooks in ~/.codex/hooks.json, plus one from a plugin, and keeps trust in
-// ~/.codex/trust.json. With CODEX_FAKE=refuses it takes the trust and ignores it, with =elsewhere it reads
-// another home folder, and with =broken it exits.
+// ~/.codex/trust.json and the variables for commands in ~/.codex/environment.json. With CODEX_FAKE=refuses it takes the
+// trust and ignores it, with =elsewhere it reads another home folder, and with =broken it exits.
 const codex = join(newFolder(), "codex.mjs");
 writeFileSync(
   codex,
@@ -55,8 +55,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     result = { data: [{ hooks: hooks.map((h) => ({ ...h,
       trustStatus: trust[h.key]?.trusted_hash === h.currentHash ? "trusted" : "untrusted" })) }] };
   }
-  if (method === "config/batchWrite" && process.env.CODEX_FAKE !== "refuses")
-    writeFileSync(homedir() + "/.codex/trust.json", JSON.stringify({ ...read("/.codex/trust.json"), ...params.edits[0].value }));
+  if (method === "config/read") result = { config: { shell_environment_policy: { set: read("/.codex/environment.json") } } };
+  if (method === "config/batchWrite" && process.env.CODEX_FAKE !== "refuses") {
+    const file = params.edits[0].keyPath === "hooks.state" ? "/.codex/trust.json" : "/.codex/environment.json";
+    writeFileSync(homedir() + file, JSON.stringify({ ...read(file), ...params.edits[0].value }));
+  }
   console.log(JSON.stringify({ id, result }));
 });`,
 );
@@ -79,6 +82,7 @@ export function run(
       AGENTS_HOMELAB_REPO: homelab,
       AGENTS_CODEX: codex,
       XDG_STATE_HOME: "",
+      AGENTS_TEMP: "",
       ...env,
     },
     windowsHide: true,

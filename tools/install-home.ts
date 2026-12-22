@@ -15,12 +15,14 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { agentTemp, codexUsesTemp, setCodexTemp, tempVariables } from "./agent-temp.ts";
 import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
 import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
 
 const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md (Claude Code only), antigravity.md
 (Antigravity only), plugins.json, hooks and skills, and have Codex trust the hook, which it skips otherwise. Three skills
-are fetched from the homelab repository. Reports only unless --apply.
+are fetched from the homelab repository. Where D: is a Dev Drive, Claude Code and the commands Codex starts also get a
+temp folder on it (not with --cloud). Reports only unless --apply.
 
   pnpm install-home                        # what would change
   pnpm install-home --apply                # write it
@@ -67,7 +69,7 @@ function placed(entries: HookEntry[], file: string, ours: HookEntry): HookEntry[
   return at < 0 ? [...entries, ours] : entries.with(at, ours);
 }
 
-function settingsTarget(plugins: PluginsConfig): [string, Buffer] {
+function settingsTarget(plugins: PluginsConfig, temp: string | undefined): [string, Buffer] {
   const path = join(homedir(), ".claude", "settings.json");
   const settings = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   const place = (event: string, file: string, matcher?: string) => {
@@ -104,6 +106,7 @@ function settingsTarget(plugins: PluginsConfig): [string, Buffer] {
     delete settings.skillOverrides["asd-ste100"];
     if (!Object.keys(settings.skillOverrides).length) delete settings.skillOverrides;
   }
+  if (temp) settings.env = { ...settings.env, ...tempVariables(temp) };
   settings.autoMemoryEnabled = false;
   settings.attribution = { commit: "", pr: "", sessionUrl: false };
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
@@ -285,6 +288,8 @@ async function main(): Promise<number> {
   const geminiText = Buffer.concat([baseText, readFileSync(ANTIGRAVITY)]);
   const plugins = JSON.parse(readFileSync(PLUGINS, "utf8")) as PluginsConfig;
 
+  const temp = cloud ? undefined : agentTemp();
+
   const targets: [string, Buffer][] = [
     [join(homedir(), ".claude", "AGENTS.md"), claudeText],
     [join(homedir(), ".claude", "CLAUDE.md"), IMPORT],
@@ -302,7 +307,7 @@ async function main(): Promise<number> {
     );
   }
   for (const [name, target] of [
-    ["~/.claude/settings.json", () => settingsTarget(plugins)],
+    ["~/.claude/settings.json", () => settingsTarget(plugins, temp)],
     ["~/.gemini/config/skills.json", geminiSkillsTarget],
     ["~/.gemini/config/hooks.json", geminiHooksTarget],
     ["~/.codex/hooks.json", codexHooksTarget],
@@ -368,15 +373,24 @@ async function main(): Promise<number> {
   }
 
   let codexRuns: boolean | undefined;
+  let codexTempStale = false;
   try {
     codexRuns = await codexRunsHook(CODEX_HOOK);
+    if (temp) codexTempStale = (await codexUsesTemp(temp)) === false;
   } catch (e) {
-    console.error(`Error: could not ask Codex whether it runs the hook: ${(e as Error).message}`);
+    console.error(`Error: could not ask Codex about its hook and settings: ${(e as Error).message}`);
     return 2;
   }
-  if (codexRuns === undefined) console.log("Codex is not installed, so its hook was not checked");
+  if (codexRuns === undefined) console.log("Codex is not installed, so it was not checked");
+  const tempMissing = temp !== undefined && !existsSync(temp);
   const differs =
-    stale.length > 0 || retiredPaths.length > 0 || taskStale || skills.changes.length > 0 || codexRuns === false;
+    stale.length > 0 ||
+    retiredPaths.length > 0 ||
+    taskStale ||
+    skills.changes.length > 0 ||
+    codexRuns === false ||
+    codexTempStale ||
+    tempMissing;
 
   if (!apply) {
     for (const [path] of targets)
@@ -386,8 +400,15 @@ async function main(): Promise<number> {
     for (const change of skills.changes) console.log(`would ${change}`);
     if (!skills.changes.length) console.log(`matches: ${SHARED_SKILLS}`);
     if (codexRuns === false) console.log("would have Codex trust the hook");
+    if (tempMissing) console.log(`would create ${temp}`);
+    if (codexTempStale) console.log(`would have Codex use ${temp} for temp files`);
     if (differs) console.log("Run with --apply to install.");
     return differs ? 1 : 0;
+  }
+  // Before the settings that name it: programs fail when their temp folder is not there.
+  if (temp && tempMissing) {
+    mkdirSync(temp, { recursive: true });
+    console.log(`created ${temp}`);
   }
   for (const file of retiredPaths) {
     rmSync(file, { recursive: true, force: true });
@@ -407,6 +428,10 @@ async function main(): Promise<number> {
     if (codexRuns === false || (codexRuns && stale.some(([path]) => path === CODEX_HOOKS))) {
       await trustCodexHook(CODEX_HOOK);
       console.log("Codex now runs the hook");
+    }
+    if (temp && codexTempStale) {
+      await setCodexTemp(temp);
+      console.log(`Codex now uses ${temp} for temp files`);
     }
   } catch (e) {
     console.error(`Error: ${(e as Error).message}`);
