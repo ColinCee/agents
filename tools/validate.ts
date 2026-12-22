@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 const HELP = `Check every skill in this repository, and that no tracked file holds a path in a user folder, or this
 machine's home folder or git email, against the rules in AGENTS.md and docs/writing-skills.md. Reports only.
 
-  npm run validate -- [--root DIR] [--json]
+  pnpm validate [--root DIR] [--json]
 
 --root   the repository to check (default: the one this file is in)
 --json   print JSON instead of text
@@ -56,7 +56,7 @@ const FIRST_OR_SECOND_PERSON = /\b(I can|I will|I help|You can|You should)\b/;
 const USE_WHEN = /\buse (this skill |it )?when\b/i;
 const LINK = /\]\(([^)\s#]+)/g;
 const NOT_FOR_THE_BODY =
-  /^#+\s*(changelog|installation|install|license|licence|todo)\b|\b(pip|npm|brew|apt(-get)?) install\b|\bTODO\b/im;
+  /^#+\s*(changelog|installation|install|license|licence|todo)\b|\b(pip|p?npm|brew|apt(-get)?) install\b|\bTODO\b/im;
 const BACKSLASH_PATH = /\b(scripts|references|assets)\\\w/;
 // Windows, Git Bash (/c/Users), WSL (/mnt/c/Users), macOS and Linux. A slash after a name, dot or hyphen starts a path
 // inside something else (a link to this repository's home/ folder). Case-insensitive only where Windows is, so a web

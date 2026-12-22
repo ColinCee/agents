@@ -4,7 +4,7 @@ import { basename, dirname, posix } from "node:path";
 import { describe, expect, test } from "vitest";
 
 // Docs go stale silently: this fails when one names a file, heading or task that is gone.
-// lychee (--offline --include-fragments) finds the same broken links and anchors, but `npm ci` does not install it;
+// lychee (--offline --include-fragments) finds the same broken links and anchors, but it is not an npm package;
 // remark-validate-links does only that part too, and no tool checks the rest.
 
 type Repo = { files: Map<string, string>; tracked: Set<string>; tasks: Set<string> };
@@ -68,8 +68,8 @@ function docProblems(repo: Repo, path: string, text: string): string[] {
   }
   for (const code of firsts(prose, /`([^`\n]+)`/g))
     if (looksLikePath(repo, code) && !exists(repo, code)) found.push(`${path}: \`${code}\` is gone`);
-  for (const task of firsts(text, /npm run ([\w:-]+)/g))
-    if (!repo.tasks.has(task)) found.push(`${path}: npm run ${task}, a task that is gone`);
+  for (const task of firsts(text, /(?:`|&& |^\s*)pnpm ([\w:-]+)/gm))
+    if (task !== "install" && !repo.tasks.has(task)) found.push(`${path}: pnpm ${task}, a task that is gone`);
   return found;
 }
 
@@ -142,14 +142,13 @@ describe("the check fails on", () => {
   });
 
   test("a backticked path that is gone, but not a placeholder or a command", () => {
-    const doc =
-      "`src/app.ts` `src/gone.ts` `skills/<name>/` `docs/adr/NNNN-area.md` `npm run check` `src/*.ts` `evals/`";
+    const doc = "`src/app.ts` `src/gone.ts` `skills/<name>/` `docs/adr/NNNN-area.md` `pnpm check` `src/*.ts` `evals/`";
     expect(problems(repo({ "README.md": doc }))).toEqual(["README.md: `src/gone.ts` is gone"]);
   });
 
-  test("an npm task that is gone", () => {
-    expect(problems(repo({ "AGENTS.md": "Run `npm run check`, then npm run gone." }))).toEqual([
-      "AGENTS.md: npm run gone, a task that is gone",
+  test("a pnpm task that is gone", () => {
+    expect(problems(repo({ "AGENTS.md": "Run `pnpm install && pnpm check`, then `pnpm gone`." }))).toEqual([
+      "AGENTS.md: pnpm gone, a task that is gone",
     ]);
   });
 

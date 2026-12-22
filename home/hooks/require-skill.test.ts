@@ -140,7 +140,7 @@ describe("require-skill hook", () => {
     expect(run("Edit", { file_path: "D:\\repo\\README.md" })).toBe(0);
     expect(run("Edit", { file_path: "D:\\repo\\src\\a.ts" })).toBe(0);
     expect(run("Edit", { file_path: "D:\\repo\\AGENTS.md" })).toBe(0);
-    expect(run("PowerShell", { command: 'hyperfine "npm test"' })).toBe(0);
+    expect(run("PowerShell", { command: 'hyperfine "pnpm test"' })).toBe(0);
   });
 
   it("refuses marketplace searches and strangers' skills, as a search on 22 Dec listed 8 malicious-looking ones", async () => {
@@ -169,7 +169,7 @@ describe("require-skill hook", () => {
       "$out = npx skills find discord 2>&1; $out",
       "npm exec --yes skills@latest -- find react",
       "cmd /c npx skills find react",
-      "npm run hidden -- npx skills add someone/react-kit -g",
+      "pnpm hidden out.txt -- npx skills add someone/react-kit -g",
       "if npx skills find react; then echo found; fi",
       "echo react | xargs npx skills find",
       "npx --loglevel error skills find react",

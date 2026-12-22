@@ -4,7 +4,7 @@ import { appendFileSync, closeSync, openSync } from "node:fs";
 
 const HELP = `Run a command with no console window, writing its output to a file.
 
-  npm run hidden -- OUT -- COMMAND [ARGS ...]
+  pnpm hidden OUT -- COMMAND [ARGS ...]
 
 On Windows a program started without a console gets a terminal window of its own, which flashes up on the owner's
 screen; this starts the command with none. Start this itself hidden (Start-Process node -WindowStyle Hidden).

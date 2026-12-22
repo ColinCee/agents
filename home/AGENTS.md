@@ -28,7 +28,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Check built-in tool rules and maintained libraries before writing custom checks or helpers.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
 - Logic is typed and tested; a shell script only calls one program.
-- New tooling: uv, ruff, ty; TypeScript, Biome, Vitest.
+- New tooling: uv, ruff, ty; TypeScript, pnpm, Biome, Vitest.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Commit only the paths you changed (`git commit -- <paths>`) and ship by pull request after checks pass.
 - In Claude or Codex, run code-search subagents on medium Sonnet or Sol, building and reviewing ones on the main model.
