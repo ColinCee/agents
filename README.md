@@ -13,7 +13,7 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [whiteboarding](.agents/skills/whiteboarding/SKILL.md) | by itself | Sketches architecture together in Excalidraw with editable icons from the user's libraries. |
 | [updating-docs](.agents/skills/updating-docs/SKILL.md) | by itself | Keeps docs and posts accurate, short and easy to scan. |
 | [recording-learnings](.agents/skills/recording-learnings/SKILL.md) | by itself | Puts each lesson, rule or decision in its one home in git, and keeps `AGENTS.md` short. |
-| [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a finished change to a merged pull request: checks and proportional review at once, every comment resolved, then the merge. |
+| [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a finished change to a merged pull request: checks and proportional review at once, every comment resolved, the merge, then nothing left over. |
 | [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug's cause everywhere it occurs: reproduces it first, closes every place that shares it, and stops its return. |
 | [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Lists open work with `queue`, reads issues together with `read` and previews GraphQL edits to issues, views and workflows. |
