@@ -22,7 +22,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never ask for, print, commit or unlock a secret; he enters it himself.
 - Private records go in the `notes` repository.
-- Track bugs in Linear (default DEV, override ORR), file clear work to Ready, cite IDs in PRs, one session each.
+- File bugs, requests and proven improvements to Linear Ready (default DEV, override ORR), cite IDs in PRs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; remove duplicates and fix every place a fault lives.
 - Write no comments except a brief why the code cannot show.
@@ -33,8 +33,8 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - New tooling: uv, ruff, ty; TypeScript, Biome, Vitest.
 - Keep agent setup harness-agnostic: `AGENTS.md` and `.agents/skills/` everywhere, with Claude, Codex or Gemini files only where unavoidable.
 - Name things for what they do, in Colin's words, with no catch-all folders.
-- Commit only the paths you changed, with `git commit -- <paths>`.
-- Ship each change by pull request after checks pass.
+- Commit only the paths you changed (`git commit -- <paths>`) and ship by pull request after checks pass.
+- In Claude or Codex, run code-search subagents on medium Sonnet or Sol, building and reviewing ones on the main model.
 - Read ports, paths and config live instead of guessing.
 - When a rule, skill or setup file disagrees with what you find, check `origin/main`, then tell him and fix it.
 
