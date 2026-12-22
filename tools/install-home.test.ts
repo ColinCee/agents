@@ -1,11 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 import { hiddenNodeVbs, scheduledTaskMatches } from "./install-home.js";
+import { run } from "./throwaway-home.ts";
 
-const TOOL = resolve(import.meta.dirname, "install-home.ts");
 const HOME = resolve(import.meta.dirname, "..", "home");
 const SHARED = readFileSync(join(HOME, "AGENTS.md"), "utf8");
 const LOCAL = readFileSync(join(HOME, "local.md"), "utf8");
@@ -19,13 +18,9 @@ test("the rules stay under the line limit", () => {
   expect(`${RULES}${ANTIGRAVITY}`.split("\n").length).toBeLessThanOrEqual(RULES_MAX_LINES);
 });
 
-// homedir() reads HOME on macOS and Linux and USERPROFILE on Windows; set both to an empty folder.
 function install(home: string, ...args: string[]): void {
-  execFileSync(process.execPath, ["--import", "tsx", TOOL, "--no-scheduled-tasks", ...args], {
-    env: { ...process.env, HOME: home, USERPROFILE: home },
-    stdio: "pipe",
-    windowsHide: true,
-  });
+  const { status, out } = run(home, args);
+  if (status !== 0) throw Object.assign(new Error(out), { status });
 }
 
 test("installs the rules and a CLAUDE.md that imports them", () => {
@@ -48,7 +43,7 @@ test("--cloud leaves out local.md", () => {
   install(home, "--unattended");
 });
 
-test("removes retired trials, problems.md, rule-groups.mjs and the old skill lists", () => {
+test("removes retired trials, problems.md, rule-groups.mjs and the old skill list", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude", "trials"), { recursive: true });
   writeFileSync(join(home, ".claude", "trials", "ended.md"), "## On\nOld.\n");
@@ -56,14 +51,11 @@ test("removes retired trials, problems.md, rule-groups.mjs and the old skill lis
   mkdirSync(join(home, ".claude", "hooks"), { recursive: true });
   writeFileSync(join(home, ".claude", "hooks", "rule-groups.mjs"), "// old\n");
   writeFileSync(join(home, ".claude", "hooks", "installed-skills.json"), "[]");
-  mkdirSync(join(home, ".agents"));
-  writeFileSync(join(home, ".agents", "installed-skills.json"), "[]");
   install(home, "--apply");
   expect(existsSync(join(home, ".claude", "trials"))).toBe(false);
   expect(existsSync(join(home, ".claude", "problems.md"))).toBe(false);
   expect(existsSync(join(home, ".claude", "hooks", "rule-groups.mjs"))).toBe(false);
   expect(existsSync(join(home, ".claude", "hooks", "installed-skills.json"))).toBe(false);
-  expect(existsSync(join(home, ".agents", "installed-skills.json"))).toBe(false);
   install(home);
 });
 
@@ -151,11 +143,24 @@ test("adds the hook to Codex's hooks.json once, keeps other hooks, and exits 2 o
 
   hooks.PreToolUse.reverse();
   writeFileSync(hooksJson, JSON.stringify({ hooks }));
-  install(home); // a hook that moves loses Codex's trust, so ours stays where it is
+  install(home, "--apply");
+  // Codex ties its trust in a hook to the hook's position, so ours stays where it is.
+  expect(JSON.parse(readFileSync(hooksJson, "utf8")).hooks).toEqual(hooks);
 
   writeFileSync(hooksJson, "{not json");
   expect(() => install(home, "--apply")).toThrow();
   expect(readFileSync(hooksJson, "utf8")).toBe("{not json");
+});
+
+test("refuses to install while Claude Code has every hook turned off", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const settings = join(home, ".claude", "settings.json");
+  mkdirSync(join(home, ".claude"));
+  writeFileSync(settings, '{"disableAllHooks":true}');
+  const { status, out } = run(home, ["--apply"]);
+  expect(status).toBe(2);
+  expect(out).toContain("disableAllHooks");
+  expect(readFileSync(settings, "utf8")).toBe('{"disableAllHooks":true}');
 });
 
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {

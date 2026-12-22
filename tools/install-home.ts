@@ -1,5 +1,5 @@
-// Install home/AGENTS.md, local.md, claude.md, antigravity.md, plugins.json and hooks for every coding agent on this
-// machine, and point Antigravity at the skills `npm run install-skills` installs.
+// Install home/AGENTS.md, local.md, claude.md, antigravity.md, plugins.json, hooks and skills for every coding agent on
+// this machine.
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -15,10 +15,12 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
+import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
 
 const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md (Claude Code only), antigravity.md
-(Antigravity only), plugins.json and hooks. Codex asks you to trust the hook in /hooks. Skills come from
-\`npm run install-skills\`. Reports only unless --apply.
+(Antigravity only), plugins.json, hooks and skills, and have Codex trust the hook, which it skips otherwise. Three skills
+are fetched from the homelab repository. Reports only unless --apply.
 
   npm run install-home             # what would change
   npm run install-home -- --apply  # write it
@@ -26,7 +28,8 @@ const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md
   node tools/install-home.ts --apply --cloud  # no local.md, for a cloud environment's setup script;
                                               # plain Node 22, no npm ci
 
-Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 missing source file, invalid JSON, or scheduled-task error.`;
+Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 missing source file, invalid JSON, or an error
+from git, Codex or the scheduled task.`;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const HOME = join(REPO, "home");
@@ -52,9 +55,6 @@ interface PluginsConfig {
     removeMarketplaces?: string[];
   };
 }
-
-const SHARED_SKILLS = join(homedir(), ".agents", "skills");
-const CLAUDE_SKILLS = join(homedir(), ".claude", "skills");
 
 const hookCommand = (file: string): string =>
   `node "${join(homedir(), ".claude", "hooks", file).replaceAll("\\", "/")}"`;
@@ -136,13 +136,15 @@ const geminiHooksTarget = () =>
     delete config["reply-length"];
   });
 
-// Codex runs a new or changed hook only after the user trusts it in `/hooks`.
+const CODEX_HOOKS = join(homedir(), ".codex", "hooks.json");
+const CODEX_HOOK = { command: `${hookCommand("require-skill.mjs")} --codex`, matcher: "^(Bash|apply_patch)$" };
+
 const codexHooksTarget = () =>
-  jsonTarget(join(homedir(), ".codex", "hooks.json"), (config) => {
+  jsonTarget(CODEX_HOOKS, (config) => {
     const hooks = (config.hooks ?? {}) as Record<string, HookEntry[]>;
     const ours = {
-      matcher: "^(Bash|apply_patch)$",
-      hooks: [{ type: "command", command: `${hookCommand("require-skill.mjs")} --codex`, timeout: 60 }],
+      matcher: CODEX_HOOK.matcher,
+      hooks: [{ type: "command", command: CODEX_HOOK.command, timeout: 60 }],
     };
     config.hooks = { ...hooks, PreToolUse: placed(hooks.PreToolUse ?? [], "require-skill.mjs", ours) };
   });
@@ -312,6 +314,20 @@ async function main(): Promise<number> {
       return 2;
     }
   }
+  const claudeSettings = join(homedir(), ".claude", "settings.json");
+  if (existsSync(claudeSettings) && JSON.parse(readFileSync(claudeSettings, "utf8")).disableAllHooks) {
+    console.error(
+      `Error: disableAllHooks in ${claudeSettings} turns the safety hook off; remove it and run this again.`,
+    );
+    return 2;
+  }
+  let skills: SkillPlan;
+  try {
+    skills = planSkills(REPO);
+  } catch (e) {
+    console.error(`Error: could not read the skills, so nothing was changed: ${(e as Error).message}`);
+    return 2;
+  }
   const isLink = (path: string): boolean => {
     try {
       return lstatSync(path).isSymbolicLink();
@@ -327,7 +343,6 @@ async function main(): Promise<number> {
     join(homedir(), ".claude", "problems.md"),
     join(homedir(), ".claude", "trials"),
     join(homedir(), ".claude", "hooks", "installed-skills.json"),
-    join(homedir(), ".agents", "installed-skills.json"),
     ...(installT3Cleanup
       ? [join(t3CodexDir, "archive.py"), join(t3CodexDir, "__pycache__"), join(t3CodexDir, ".ruff_cache")]
       : []),
@@ -352,13 +367,27 @@ async function main(): Promise<number> {
     }
   }
 
+  let codexRuns: boolean | undefined;
+  try {
+    codexRuns = await codexRunsHook(CODEX_HOOK);
+  } catch (e) {
+    console.error(`Error: could not ask Codex whether it runs the hook: ${(e as Error).message}`);
+    return 2;
+  }
+  if (codexRuns === undefined) console.log("Codex is not installed, so its hook was not checked");
+  const differs =
+    stale.length > 0 || retiredPaths.length > 0 || taskStale || skills.changes.length > 0 || codexRuns === false;
+
   if (!apply) {
     for (const [path] of targets)
       console.log(`${stale.some(([p]) => p === path) ? "would replace" : "matches"}: ${path}`);
     for (const file of retiredPaths) console.log(`would remove (retired): ${file}`);
     if (wantTask) console.log(`${taskStale ? "would configure" : "matches"} scheduled task: ${wantTask.name}`);
-    if (stale.length || retiredPaths.length || taskStale) console.log("Run with --apply to install.");
-    return stale.length || retiredPaths.length || taskStale ? 1 : 0;
+    for (const change of skills.changes) console.log(`would ${change}`);
+    if (!skills.changes.length) console.log(`matches: ${SHARED_SKILLS}`);
+    if (codexRuns === false) console.log("would have Codex trust the hook");
+    if (differs) console.log("Run with --apply to install.");
+    return differs ? 1 : 0;
   }
   for (const file of retiredPaths) {
     rmSync(file, { recursive: true, force: true });
@@ -371,6 +400,18 @@ async function main(): Promise<number> {
     writeFileSync(path, want);
     console.log(`installed ${path}`);
   }
+  try {
+    skills.apply();
+    for (const change of skills.changes) console.log(`done: ${change}`);
+    // Also after writing hooks.json, since a changed entry loses its trust.
+    if (codexRuns === false || (codexRuns && stale.some(([path]) => path === CODEX_HOOKS))) {
+      await trustCodexHook(CODEX_HOOK);
+      console.log("Codex now runs the hook");
+    }
+  } catch (e) {
+    console.error(`Error: ${(e as Error).message}`);
+    return 2;
+  }
   if (wantTask && taskStale) {
     try {
       registerScheduledTask(wantTask);
@@ -380,7 +421,7 @@ async function main(): Promise<number> {
       return 2;
     }
   }
-  if (!stale.length && !retiredPaths.length && !taskStale) console.log("Everything already matches.");
+  if (!differs) console.log("Everything already matches.");
   return 0;
 }
 

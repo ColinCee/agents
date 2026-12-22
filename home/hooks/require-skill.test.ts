@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,19 +7,12 @@ import { describe, expect, it } from "vitest";
 const HOOK = resolve(__dirname, "require-skill.mjs");
 // The real path: macOS's temp folder is a link, and a process in it reports the path the link points to.
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "require-skill-")));
-// A home folder whose skills lock says shipping-prs and reaching-homelab-devices came from the author's repos and
-// asd-ste100 from elsewhere.
+// A home folder where install-home installed shipping-prs and reaching-homelab-devices, and not asd-ste100.
 const fakeHome = join(dir, "home");
 mkdirSync(join(fakeHome, ".agents"), { recursive: true });
 writeFileSync(
-  join(fakeHome, ".agents", ".skill-lock.json"),
-  JSON.stringify({
-    skills: {
-      "shipping-prs": { source: "ColinCee/agents" },
-      "reaching-homelab-devices": { source: "ColinCee/homelab" },
-      "asd-ste100": { source: "someone/else" },
-    },
-  }),
+  join(fakeHome, ".agents", "installed-skills.json"),
+  JSON.stringify(["reaching-homelab-devices", "shipping-prs"]),
 );
 // A session that has loaded no skill yet.
 const empty = join(dir, "empty.jsonl");
@@ -188,10 +181,7 @@ describe("require-skill hook", () => {
   });
 
   it("lets the author's skills, local folders and the CLI's other commands through", async () => {
-    const install = JSON.parse(readFileSync(resolve(__dirname, "..", "..", "package.json"), "utf8"));
     const allowed = [
-      install.scripts["install-skills"],
-      "npm run install-skills",
       "npx skills add ColinCee/agents --global --skill '*' --agent claude-code",
       "npx skills add https://github.com/ColinCee/agents.git -g",
       "npx --yes skills@1.11.0 add . --list",
