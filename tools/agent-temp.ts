@@ -16,7 +16,8 @@ export function agentTemp(): string | undefined {
   return format.stdout?.trim() === "ReFS" ? "D:\\tmp\\agents" : undefined;
 }
 
-export const tempVariables = (folder: string) => ({ TEMP: folder, TMP: folder });
+// TMPDIR is for Git Bash, whose mktemp ignores the other two.
+export const tempVariables = (folder: string) => ({ TEMP: folder, TMP: folder, TMPDIR: folder });
 
 /** Whether the commands Codex starts get this temp folder, or undefined when Codex is not installed. */
 export const codexUsesTemp = (folder: string): Promise<boolean | undefined> =>

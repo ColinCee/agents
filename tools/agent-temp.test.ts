@@ -14,8 +14,8 @@ test("gives Claude Code and Codex the temp folder and keeps their other variable
   expect(existsSync(temp)).toBe(false);
   expect(run(home, ["--apply"], { AGENTS_TEMP: temp }).status).toBe(0);
   expect(existsSync(temp)).toBe(true);
-  expect(read(home, ".claude", "settings.json").env).toEqual({ MINE: "1", TEMP: temp, TMP: temp });
-  expect(read(home, ".codex", "environment.json")).toEqual({ MINE: "1", TEMP: temp, TMP: temp });
+  expect(read(home, ".claude", "settings.json").env).toEqual({ MINE: "1", TEMP: temp, TMP: temp, TMPDIR: temp });
+  expect(read(home, ".codex", "environment.json")).toEqual({ MINE: "1", TEMP: temp, TMP: temp, TMPDIR: temp });
   expect(run(home, [], { AGENTS_TEMP: temp }).status).toBe(0);
 });
 
