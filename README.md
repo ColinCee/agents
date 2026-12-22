@@ -26,18 +26,18 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 npx skills add ColinCee/agents --global
 ```
 
-The author's machines run `npm run install-skills` after a skill changes: it installs these and three homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`) into `~/.agents/skills/` for Codex, linked from `~/.claude/skills/` for Claude Code, after removing what it installed before, so a skill deleted here goes too. `install-home` points Antigravity at `~/.agents/skills/`.
+The author's machines use `npm run install-home -- --apply` instead, which downloads no package: it copies these and three homelab skills (`reaching-homelab-devices`, `controlling-home-assistant`, `homelab-oncall`) into `~/.agents/skills/` for Codex and Antigravity, links them from `~/.claude/skills/` for Claude Code, and removes any it installed that has left its repository. Without `--apply` it lists what would change.
 
 ## Instructions, hooks and plugins
 
 [home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and third-party Claude Code plugins. Install: `npm run install-home -- --apply`.
 
-That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) for Claude Code, Codex and Antigravity (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, no edits to installed copies, no skills searched for on or installed from the public marketplace, and no long foreground sleeps in Claude Code). Codex skips a new or changed hook until you trust it in `/hooks`. The install turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`. On Windows with T3 Code installed, it also registers [tools/t3-codex-cleanup.ts](tools/t3-codex-cleanup.ts) as a temporary scheduled task until [T3 handles Codex session archiving natively](https://github.com/pingdotgg/t3code/discussions/62290).
+That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) for Claude Code, Codex and Antigravity (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, no edits to installed copies, no skills searched for on or installed from the public marketplace, and no long foreground sleeps in Claude Code). Codex skips a hook nobody has trusted, so the install has Codex trust this one and fails if Codex still would not run it. The install turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`. On Windows with T3 Code installed, it also registers [tools/t3-codex-cleanup.ts](tools/t3-codex-cleanup.ts) as a temporary scheduled task until [T3 handles Codex session archiving natively](https://github.com/pingdotgg/t3code/discussions/62290).
 
 A cloud environment (claude.ai) starts each session from a fresh container, so its setup script runs the same installs, with `--cloud` (skipping `local.md`):
 
 ```bash
-rm -rf /opt/agents && git clone --depth 1 https://github.com/ColinCee/agents /opt/agents && node /opt/agents/tools/install-home.ts --apply --cloud && npm --prefix /opt/agents run install-skills
+rm -rf /opt/agents && git clone --depth 1 https://github.com/ColinCee/agents /opt/agents && node /opt/agents/tools/install-home.ts --apply --cloud
 ```
 
 ## Why so few skills

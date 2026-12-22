@@ -1,0 +1,96 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { expect, test } from "vitest";
+import { commit, homelabRepo, newFolder, run, write } from "./throwaway-home.ts";
+
+const OURS = readdirSync(resolve(import.meta.dirname, "..", ".agents", "skills"));
+const HOMELAB = ["controlling-home-assistant", "homelab-oncall", "reaching-homelab-devices"];
+const read = (...path: string[]) => readFileSync(join(...path), "utf8");
+
+test("installs this repository's skills and the three from homelab, linked for Claude Code", () => {
+  const home = newFolder();
+  const before = run(home, []);
+  expect(before.status).toBe(1);
+  expect(before.out).toContain("would add skill fixing-bugs");
+  expect(existsSync(join(home, ".agents"))).toBe(false);
+
+  expect(run(home, ["--apply"]).status).toBe(0);
+  const all = [...OURS, ...HOMELAB].sort();
+  expect(readdirSync(join(home, ".agents", "skills")).sort()).toEqual(all);
+  expect(JSON.parse(read(home, ".agents", "installed-skills.json"))).toEqual(all);
+  expect(read(home, ".claude", "skills", "homelab-oncall", "references", "alerts.md")).toBe("Alerts.\n");
+  for (const name of all)
+    expect(realpathSync(join(home, ".claude", "skills", name))).toBe(
+      realpathSync(join(home, ".agents", "skills", name)),
+    );
+  expect(run(home, []).status).toBe(0);
+});
+
+test("updates a changed skill, removes one that has left its repository, and leaves the user's own alone", () => {
+  const home = newFolder();
+  const homelab = homelabRepo();
+  const env = { AGENTS_HOMELAB_REPO: homelab };
+  const shared = join(home, ".agents", "skills");
+  run(home, ["--apply"], env);
+  write(join(shared, "retired", "SKILL.md"), "old");
+  write(join(shared, "my-own", "SKILL.md"), "mine");
+  write(join(home, ".claude", "skills", "my-other", "SKILL.md"), "mine");
+  const list = join(home, ".agents", "installed-skills.json");
+  write(list, JSON.stringify([...JSON.parse(read(list)), "retired"]));
+  write(join(shared, "homelab-oncall", "left-behind.md"), "no longer in the repository");
+  write(join(homelab, ".agents", "skills", "homelab-oncall", "SKILL.md"), "new");
+  commit(homelab);
+
+  const report = run(home, [], env);
+  expect(report.out).toContain("would remove skill retired");
+  expect(report.out).toMatch(/would change skill homelab-oncall: .*SKILL\.md/);
+  expect(read(shared, "homelab-oncall", "SKILL.md")).not.toBe("new");
+
+  expect(run(home, ["--apply"], env).status).toBe(0);
+  expect(read(home, ".claude", "skills", "homelab-oncall", "SKILL.md")).toBe("new");
+  expect(existsSync(join(shared, "homelab-oncall", "left-behind.md"))).toBe(false);
+  expect(existsSync(join(shared, "retired"))).toBe(false);
+  expect(read(shared, "my-own", "SKILL.md")).toBe("mine");
+  expect(read(home, ".claude", "skills", "my-other", "SKILL.md")).toBe("mine");
+  expect(existsSync(join(home, ".agents", "skills-replaced"))).toBe(false);
+  expect(run(home, [], env).status).toBe(0);
+});
+
+test("keeps a copy of a folder it did not install before taking its name", () => {
+  const home = newFolder();
+  write(join(home, ".agents", "skills", "fixing-bugs", "SKILL.md"), "mine");
+  write(join(home, ".claude", "skills", "placing-code", "SKILL.md"), "mine too");
+  expect(run(home, ["--apply"]).status).toBe(0);
+  for (const [root, name, text] of [
+    [".agents", "fixing-bugs", "mine"],
+    [".claude", "placing-code", "mine too"],
+  ] as const) {
+    const kept = readdirSync(join(home, root, "skills-replaced"));
+    expect(kept).toHaveLength(1);
+    expect(read(home, root, "skills-replaced", kept[0] as string, "SKILL.md")).toBe(text);
+    expect(read(home, ".claude", "skills", name, "SKILL.md")).toContain(`name: ${name}`);
+  }
+});
+
+test("changes nothing when homelab cannot be fetched or lacks a skill", () => {
+  const home = newFolder();
+  const empty = newFolder();
+  write(join(empty, "README.md"), "no skills");
+  commit(empty);
+  for (const AGENTS_HOMELAB_REPO of [join(home, "nowhere"), empty]) {
+    const done = run(home, ["--apply"], { AGENTS_HOMELAB_REPO });
+    expect(done.status).toBe(2);
+    expect(done.out).toContain("nothing was changed");
+    expect(readdirSync(home)).toEqual([]);
+  }
+});
+
+test("refuses a list whose names could delete something else", () => {
+  const home = newFolder();
+  mkdirSync(join(home, ".agents", "skills", "my-own"), { recursive: true });
+  for (const bad of ['[".."]', '[""]', '["a/../.."]', "{}", "not json"]) {
+    write(join(home, ".agents", "installed-skills.json"), bad);
+    expect(run(home, ["--apply"]).status, bad).toBe(2);
+  }
+  expect(existsSync(join(home, ".agents", "skills", "my-own"))).toBe(true);
+});

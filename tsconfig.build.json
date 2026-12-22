@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "allowImportingTsExtensions": false,
     "rootDir": "src/skills",
     "outDir": ".agents/skills",
     "newLine": "lf",

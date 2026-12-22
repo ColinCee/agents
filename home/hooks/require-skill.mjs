@@ -25,12 +25,8 @@ const expandHome = (p) => String(p).replace(/^~(?=[\\/]|$)/, homedir());
 
 let fromRepo = [];
 try {
-  const state = process.env.XDG_STATE_HOME;
-  const lock = JSON.parse(
-    readFileSync(state ? `${state}/skills/.skill-lock.json` : `${homedir()}/.agents/.skill-lock.json`, "utf8"),
-  );
-  const ours = Object.keys(lock.skills ?? {}).filter((name) => lock.skills[name]?.source?.startsWith("ColinCee/"));
-  fromRepo = ours.flatMap((name) => [".claude", ".agents"].map((root) => `${root}/skills/${name.toLowerCase()}/`));
+  const ours = JSON.parse(readFileSync(`${homedir()}/.agents/installed-skills.json`, "utf8"));
+  fromRepo = ours.flatMap((name) => [".claude", ".agents"].map((root) => `${root}/skills/${name}/`));
 } catch {}
 const installed = [
   ...fromRepo,
@@ -311,6 +307,6 @@ if (isShell) {
   }
 } else if (installed)
   refuse(
-    "This file is an installed copy and the next install overwrites it. Change it in its repo (rules, hooks and most skills: https://github.com/ColinCee/agents; a skill's lock entry names its source), merge, then in the agents repo run `npm run install-home -- --apply`, or `npm run install-skills` for a skill.",
+    "This file is an installed copy and the next install overwrites it. Change it in its repo (rules, hooks and most skills: https://github.com/ColinCee/agents; homelab skills: https://github.com/ColinCee/homelab), merge, then in the agents repo run `npm run install-home -- --apply`.",
   );
 allow();
