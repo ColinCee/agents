@@ -17,11 +17,11 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TE
 
 ## Pickup and edits
 
-Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming. Record worktree, branch and owned paths.
+Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming. Record worktree and branch.
 
 Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. Read back changed fields and URL independently, especially before retrying a timeout.
 
-- Use `issueCreate` with team, project, state and title. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
+- File one issue per cause with `issueCreate` (team, project, state, title), after checking open issues with `queue` and recently done ones via `--file`. Never rule out places that share the cause. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
 - Use `commentCreate`, `issueRelationCreate` (check direction) and `attachmentLinkURL` (check existing PR links).
 
 ## Setup and administration
