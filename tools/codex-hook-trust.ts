@@ -3,8 +3,15 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+/** What makes a hook ours: the same command under another event or matcher guards nothing. */
+export interface GuardHook {
+  command: string;
+  matcher: string;
+}
 interface Hook {
   key: string;
+  eventName: string;
+  matcher: string | null;
   command?: string;
   source: string;
   enabled: boolean;
@@ -58,22 +65,30 @@ async function withCodex<T>(ask: (call: Call) => Promise<T>): Promise<T | undefi
   }
 }
 
-async function ourHooks(call: Call, command: string): Promise<Hook[]> {
+async function ourHooks(call: Call, ours: GuardHook): Promise<Hook[]> {
   const { data } = (await call("hooks/list", { cwds: [process.cwd()] })) as { data: { hooks: Hook[] }[] };
-  return data.flatMap((entry) => entry.hooks).filter((hook) => hook.source === "user" && hook.command === command);
+  return data
+    .flatMap((entry) => entry.hooks)
+    .filter(
+      (hook) =>
+        hook.source === "user" &&
+        hook.eventName === "preToolUse" &&
+        hook.matcher === ours.matcher &&
+        hook.command === ours.command,
+    );
 }
 
 const runs = (hooks: Hook[]): boolean =>
   hooks.length > 0 && hooks.every((h) => h.enabled && h.trustStatus === "trusted");
 
-/** Whether Codex runs the user's hook with this command, or undefined when Codex is not installed. */
-export const codexRunsHook = (command: string): Promise<boolean | undefined> =>
-  withCodex(async (call) => runs(await ourHooks(call, command)));
+/** Whether Codex runs this hook before each tool call, or undefined when Codex is not installed. */
+export const codexRunsHook = (ours: GuardHook): Promise<boolean | undefined> =>
+  withCodex(async (call) => runs(await ourHooks(call, ours)));
 
-/** Trust the user's hook with this command, and check that Codex now runs it. */
-export const trustCodexHook = (command: string): Promise<boolean | undefined> =>
+/** Trust this hook, and check that Codex now runs it. */
+export const trustCodexHook = (ours: GuardHook): Promise<boolean | undefined> =>
   withCodex(async (call) => {
-    const hooks = await ourHooks(call, command);
+    const hooks = await ourHooks(call, ours);
     if (!hooks.length)
       throw new Error("Codex does not list the hook; is its home folder somewhere other than ~/.codex?");
     const state = Object.fromEntries(hooks.map((hook) => [hook.key, { trusted_hash: hook.currentHash }]));
@@ -81,7 +96,7 @@ export const trustCodexHook = (command: string): Promise<boolean | undefined> =>
       edits: [{ keyPath: "hooks.state", value: state, mergeStrategy: "upsert" }],
       reloadUserConfig: true,
     });
-    if (!runs(await ourHooks(call, command)))
+    if (!runs(await ourHooks(call, ours)))
       throw new Error("Codex still does not run the hook; open codex and check it in /hooks");
     return true;
   });

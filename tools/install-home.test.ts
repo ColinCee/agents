@@ -152,6 +152,17 @@ test("adds the hook to Codex's hooks.json once, keeps other hooks, and exits 2 o
   expect(readFileSync(hooksJson, "utf8")).toBe("{not json");
 });
 
+test("refuses to install while Claude Code has every hook turned off", () => {
+  const home = mkdtempSync(join(tmpdir(), "install-home-"));
+  const settings = join(home, ".claude", "settings.json");
+  mkdirSync(join(home, ".claude"));
+  writeFileSync(settings, '{"disableAllHooks":true}');
+  const { status, out } = run(home, ["--apply"]);
+  expect(status).toBe(2);
+  expect(out).toContain("disableAllHooks");
+  expect(readFileSync(settings, "utf8")).toBe('{"disableAllHooks":true}');
+});
+
 test("adds the hook to settings.json, turns app memory off and keeps every other setting and hook", () => {
   const home = mkdtempSync(join(tmpdir(), "install-home-"));
   mkdirSync(join(home, ".claude", "hooks"), { recursive: true });

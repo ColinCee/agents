@@ -26,6 +26,9 @@ const LIST = join(homedir(), ".agents", "installed-skills.json");
 const HOMELAB = process.env.AGENTS_HOMELAB_REPO ?? "https://github.com/ColinCee/homelab.git";
 const HOMELAB_SKILLS = ["controlling-home-assistant", "homelab-oncall", "reaching-homelab-devices"];
 
+// Each installed name becomes a folder to delete, so one such as ".." must not get through.
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
 type Files = Map<string, { data: Buffer; mode?: number }>;
 
 export interface SkillPlan {
@@ -49,7 +52,10 @@ function trackedSkills(repo: string): Map<string, Files> {
   const skills = new Map<string, Files>();
   for (const path of git("-C", repo, "ls-files", "-z", "--", ".agents/skills").split("\0")) {
     const [name, ...rest] = path.split("/").slice(2);
-    if (!name || !rest.length || !existsSync(join(repo, path))) continue;
+    if (!name || !rest.length) continue;
+    // Skipping it would read as a skill that has left the repository, and remove the installed one.
+    if (!existsSync(join(repo, path)))
+      throw new Error(`${join(repo, path)} is missing; restore it or commit its removal`);
     const files: Files = skills.get(name) ?? new Map();
     files.set(rest.join("/"), { data: readFileSync(join(repo, path)), mode: statSync(join(repo, path)).mode });
     skills.set(name, files);
@@ -86,11 +92,19 @@ function installedFiles(dir: string): Files {
   );
 }
 
+/** What the skills CLI installed from these repositories, for the first install by this script instead. */
+function installedBySkillsCli(): string[] {
+  const state = process.env.XDG_STATE_HOME;
+  const lock = state ? join(state, "skills", ".skill-lock.json") : join(homedir(), ".agents", ".skill-lock.json");
+  if (!existsSync(lock)) return [];
+  const { skills = {} } = JSON.parse(readFileSync(lock, "utf8")) as { skills?: Record<string, { source?: string }> };
+  return Object.keys(skills).filter((name) => NAME.test(name) && skills[name]?.source?.startsWith("ColinCee/"));
+}
+
 function installedNames(): string[] {
-  if (!existsSync(LIST)) return [];
+  if (!existsSync(LIST)) return installedBySkillsCli();
   const names: unknown = JSON.parse(readFileSync(LIST, "utf8"));
-  // Each name becomes a folder to delete, so one such as ".." must not get through.
-  if (!Array.isArray(names) || !names.every((n) => typeof n === "string" && /^[a-z0-9][a-z0-9-]*$/.test(n)))
+  if (!Array.isArray(names) || !names.every((n) => typeof n === "string" && NAME.test(n)))
     throw new Error(`${LIST} is not a list of skill names`);
   return names;
 }
@@ -130,7 +144,16 @@ function replace(name: string, files: Files, ours: boolean): void {
   } else if (old) console.log(`kept ${old}, which this repository did not install`);
 }
 
+/** Remove a skill of ours, and its link only: a real folder there, or a link elsewhere, is the user's. */
+function remove(name: string): void {
+  rmSync(join(SHARED_SKILLS, name), { recursive: true, force: true, maxRetries: 3 });
+  const path = join(CLAUDE_SKILLS, name);
+  if (isThere(path) && lstatSync(path).isSymbolicLink() && !existsSync(path)) rmSync(path);
+}
+
 function link(name: string): void {
+  // Already so when ~/.claude/skills is itself a link to ~/.agents/skills; a link there would point at itself.
+  if (linked(name)) return;
   const path = join(CLAUDE_SKILLS, name);
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(path);
   else if (isThere(path)) console.log(`kept ${moveAside(path)}, which was in the way of a link`);
@@ -155,7 +178,7 @@ export function planSkills(repo: string): SkillPlan {
     if (differ.length) changed.set(name, differ);
   }
   const unlinked = names.filter((name) => !linked(name));
-  const listed = JSON.stringify([...before].sort()) === JSON.stringify(names);
+  const listed = existsSync(LIST) && JSON.stringify([...before].sort()) === JSON.stringify(names);
   return {
     changes: [
       ...gone.map((name) => `remove skill ${name}`),
@@ -166,9 +189,7 @@ export function planSkills(repo: string): SkillPlan {
       ...(listed ? [] : [`update ${LIST}`]),
     ],
     apply() {
-      for (const name of gone)
-        for (const root of [CLAUDE_SKILLS, SHARED_SKILLS])
-          rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
+      for (const name of gone) remove(name);
       for (const name of changed.keys()) replace(name, want.get(name) as Files, before.includes(name));
       for (const name of unlinked) link(name);
       if (!listed) {

@@ -10,11 +10,14 @@ test("has Codex trust our hook and no other, and again once its entry changes", 
   const home = newFolder();
   const hooksJson = join(home, ".codex", "hooks.json");
   const other = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
-  write(hooksJson, JSON.stringify({ hooks: { PreToolUse: [other] } }));
+  // Our command under another event runs too late to refuse anything, so its trust must not count.
+  const command = `node "${join(home, ".claude", "hooks", "require-skill.mjs").replaceAll("\\", "/")}" --codex`;
+  const late = { matcher: "^(Bash|apply_patch)$", hooks: [{ type: "command", command, timeout: 60 }] };
+  write(hooksJson, JSON.stringify({ hooks: { PostToolUse: [late], PreToolUse: [other] } }));
   expect(run(home, []).out).toContain("would have Codex trust the hook");
   expect(run(home, ["--apply"]).out).toContain("Codex now runs the hook");
   const trusted = () => Object.keys(JSON.parse(readFileSync(join(home, ".codex", "trust.json"), "utf8")));
-  expect(trusted()).toEqual(["hooks.json:1"]);
+  expect(trusted()).toEqual(["PreToolUse:1"]);
   expect(run(home, []).status).toBe(0);
 
   const config = JSON.parse(readFileSync(hooksJson, "utf8"));
@@ -42,5 +45,5 @@ test("fails loudly when Codex does not take the trust or cannot be asked", () =>
 test("says nothing is there when Codex is not installed", async () => {
   vi.stubEnv("AGENTS_CODEX", "");
   vi.stubEnv("PATH", newFolder());
-  expect(await codexRunsHook("node x")).toBeUndefined();
+  expect(await codexRunsHook({ command: "node x", matcher: "Bash" })).toBeUndefined();
 });

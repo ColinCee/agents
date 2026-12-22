@@ -137,14 +137,14 @@ const geminiHooksTarget = () =>
   });
 
 const CODEX_HOOKS = join(homedir(), ".codex", "hooks.json");
-const CODEX_HOOK = `${hookCommand("require-skill.mjs")} --codex`;
+const CODEX_HOOK = { command: `${hookCommand("require-skill.mjs")} --codex`, matcher: "^(Bash|apply_patch)$" };
 
 const codexHooksTarget = () =>
   jsonTarget(CODEX_HOOKS, (config) => {
     const hooks = (config.hooks ?? {}) as Record<string, HookEntry[]>;
     const ours = {
-      matcher: "^(Bash|apply_patch)$",
-      hooks: [{ type: "command", command: CODEX_HOOK, timeout: 60 }],
+      matcher: CODEX_HOOK.matcher,
+      hooks: [{ type: "command", command: CODEX_HOOK.command, timeout: 60 }],
     };
     config.hooks = { ...hooks, PreToolUse: placed(hooks.PreToolUse ?? [], "require-skill.mjs", ours) };
   });
@@ -313,6 +313,13 @@ async function main(): Promise<number> {
       console.error(`Error: ${name} is not valid JSON, so it was left alone: ${(e as Error).message}`);
       return 2;
     }
+  }
+  const claudeSettings = join(homedir(), ".claude", "settings.json");
+  if (existsSync(claudeSettings) && JSON.parse(readFileSync(claudeSettings, "utf8")).disableAllHooks) {
+    console.error(
+      `Error: disableAllHooks in ${claudeSettings} turns the safety hook off; remove it and run this again.`,
+    );
+    return 2;
   }
   let skills: SkillPlan;
   try {

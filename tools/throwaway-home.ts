@@ -47,10 +47,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (method === "hooks/list") {
     const trust = read("/.codex/trust.json");
     const file = process.env.CODEX_FAKE === "elsewhere" ? "/elsewhere/hooks.json" : "/.codex/hooks.json";
-    const hooks = (read(file).hooks?.PreToolUse ?? []).map((entry, i) => ({
-      key: "hooks.json:" + i, source: "user", enabled: true, command: entry.hooks[0].command,
-      currentHash: "hash of " + JSON.stringify(entry),
-    }));
+    const hooks = Object.entries(read(file).hooks ?? {}).flatMap(([event, entries]) => entries.map((entry, i) => ({
+      key: event + ":" + i, eventName: event[0].toLowerCase() + event.slice(1), matcher: entry.matcher ?? null,
+      source: "user", enabled: true, command: entry.hooks[0].command, currentHash: "hash of " + JSON.stringify(entry),
+    })));
     hooks.push({ ...hooks.at(-1), key: "plugin:0", source: "plugin" });
     result = { data: [{ hooks: hooks.map((h) => ({ ...h,
       trustStatus: trust[h.key]?.trusted_hash === h.currentHash ? "trusted" : "untrusted" })) }] };
@@ -64,8 +64,13 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 const homelab = homelabRepo();
 
 /** Run install-home on that home folder. homedir() reads HOME on macOS and Linux and USERPROFILE on Windows. */
-export function run(home: string, args: string[], env: object = {}): { status: number | null; out: string } {
-  const done = spawnSync(process.execPath, ["--import", "tsx", TOOL, "--no-scheduled-tasks", ...args], {
+export function run(
+  home: string,
+  args: string[],
+  env: object = {},
+  tool = TOOL,
+): { status: number | null; out: string } {
+  const done = spawnSync(process.execPath, [tool, "--no-scheduled-tasks", ...args], {
     encoding: "utf8",
     env: {
       ...process.env,

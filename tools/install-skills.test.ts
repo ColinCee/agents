@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 import { commit, homelabRepo, newFolder, run, write } from "./throwaway-home.ts";
@@ -70,6 +70,60 @@ test("keeps a copy of a folder it did not install before taking its name", () =>
     expect(read(home, root, "skills-replaced", kept[0] as string, "SKILL.md")).toBe(text);
     expect(read(home, ".claude", "skills", name, "SKILL.md")).toContain(`name: ${name}`);
   }
+});
+
+test("removing a skill leaves what the user put in its place for Claude Code", () => {
+  const home = newFolder();
+  write(join(home, ".agents", "installed-skills.json"), '["retired"]');
+  write(join(home, ".agents", "skills", "retired", "SKILL.md"), "old");
+  write(join(home, ".claude", "skills", "retired", "personal.md"), "mine");
+  expect(run(home, ["--apply"]).status).toBe(0);
+  expect(existsSync(join(home, ".agents", "skills", "retired"))).toBe(false);
+  expect(read(home, ".claude", "skills", "retired", "personal.md")).toBe("mine");
+});
+
+test("takes over from the skills CLI, removing what it installed that has since left the repositories", () => {
+  const home = newFolder();
+  const [shared, claude] = [join(home, ".agents", "skills"), join(home, ".claude", "skills")];
+  const source = (name: string) => ({ source: name === "theirs" ? "someone/else" : "ColinCee/agents" });
+  mkdirSync(claude, { recursive: true });
+  for (const name of ["retired", "theirs", "fixing-bugs"]) {
+    write(join(shared, name, "SKILL.md"), "old");
+    symlinkSync(join(shared, name), join(claude, name), "junction");
+  }
+  const skills = { retired: source("retired"), theirs: source("theirs"), "fixing-bugs": source("fixing-bugs") };
+  write(join(home, ".agents", ".skill-lock.json"), JSON.stringify({ skills }));
+  expect(run(home, []).out).toContain("would remove skill retired");
+  expect(run(home, ["--apply"]).status).toBe(0);
+  expect(readdirSync(shared)).not.toContain("retired");
+  expect(readdirSync(claude)).not.toContain("retired");
+  expect(read(claude, "theirs", "SKILL.md")).toBe("old");
+  expect(read(claude, "fixing-bugs", "SKILL.md")).toContain("name: fixing-bugs");
+  expect(existsSync(join(home, ".agents", "skills-replaced"))).toBe(false);
+  expect(run(home, []).status).toBe(0);
+});
+
+test("installs when ~/.claude/skills is itself a link to ~/.agents/skills", () => {
+  const home = newFolder();
+  mkdirSync(join(home, ".agents", "skills"), { recursive: true });
+  mkdirSync(join(home, ".claude"));
+  symlinkSync(join(home, ".agents", "skills"), join(home, ".claude", "skills"), "junction");
+  expect(run(home, ["--apply"]).status).toBe(0);
+  expect(read(home, ".claude", "skills", "fixing-bugs", "SKILL.md")).toContain("name: fixing-bugs");
+  expect(run(home, []).status).toBe(0);
+});
+
+test("stops at a skill file missing from the checkout, in place of removing the installed skill", () => {
+  const checkout = newFolder();
+  for (const part of [".agents", "home", "tools"])
+    cpSync(resolve(import.meta.dirname, "..", part), join(checkout, part), { recursive: true });
+  commit(checkout);
+  rmSync(join(checkout, ".agents", "skills", "fixing-bugs", "SKILL.md"));
+  const home = newFolder();
+  const done = run(home, ["--apply"], {}, join(checkout, "tools", "install-home.ts"));
+  expect(done.status).toBe(2);
+  expect(done.out).toContain("restore it or commit its removal");
+  expect(readdirSync(home)).toEqual([]);
 });
 
 test("changes nothing when homelab cannot be fetched or lacks a skill", () => {
