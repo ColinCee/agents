@@ -22,6 +22,7 @@ Follow repository routing, priority and label rules. Recheck state, assignee, co
 Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. Read back changed fields and URL independently, especially before retrying a timeout.
 
 - File one issue per cause with `issueCreate` (team, project, state, title), after checking open issues with `queue` and recently done ones via `--file`. Never rule out places that share the cause. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
+- File bugs and requested work straight away, saying whether a bug was reproduced. Try an improvement idea first, in the same session, and file it only if the gain is real, with what the trial showed and the result to reach, as numbers where possible. If the trial needs its own session, file one question with the result that would drop it. It ends in a pull request, a ready issue or a dropped idea, never findings alone.
 - Use `commentCreate`, `issueRelationCreate` (check direction) and `attachmentLinkURL` (check existing PR links).
 
 ## Setup and administration
