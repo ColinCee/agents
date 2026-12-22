@@ -14,6 +14,7 @@
     "validate": "tsx tools/validate.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run validate",
     "install-home": "tsx tools/install-home.ts",
+    "t3-codex-cleanup": "tsx tools/t3-codex-cleanup.ts",
     "install-skills": "npx --yes skills@1.11.0 remove -g ColinCee/agents -y && npx --yes skills@1.11.0 remove -g ColinCee/homelab -y && npx --yes skills@1.11.0 add ColinCee/agents -g -a claude-code codex --skill \"*\" -y && npx --yes skills@1.11.0 add ColinCee/homelab -g -a claude-code codex --skill controlling-home-assistant reaching-homelab-devices homelab-oncall -y",
     "hidden": "tsx tools/run-hidden.ts"
   },

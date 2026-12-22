@@ -1,6 +1,16 @@
 // Install home/AGENTS.md, local.md, claude.md, antigravity.md, plugins.json and hooks for every coding agent on this
 // machine, and point Antigravity at the skills `npm run install-skills` installs.
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,18 +22,26 @@ const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md
 
   npm run install-home             # what would change
   npm run install-home -- --apply  # write it
+  npm run install-home -- --no-scheduled-tasks  # skip Windows Task Scheduler checks/updates
   node tools/install-home.ts --apply --cloud  # no local.md, for a cloud environment's setup script;
                                               # plain Node 22, no npm ci
 
-Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 a file it installs from home/ is missing.`;
+Exit codes: 0 everything matches or was installed, 1 something differs (report only), 2 missing source file, invalid JSON, or scheduled-task error.`;
 
-const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..", "home");
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const HOME = join(REPO, "home");
 const SHARED = join(HOME, "AGENTS.md");
 const LOCAL = join(HOME, "local.md");
 const CLAUDE = join(HOME, "claude.md");
 const ANTIGRAVITY = join(HOME, "antigravity.md");
 const PLUGINS = join(HOME, "plugins.json");
 const HOOK = join(HOME, "hooks", "require-skill.mjs");
+// Temporary Windows workaround until T3 archives Codex sessions natively:
+// https://github.com/pingdotgg/t3code/discussions/62290
+const T3_CODEX_CLEANUP = join(REPO, "tools", "t3-codex-cleanup.ts");
+const T3_CODEX_TASK = "Archive settled T3 Astra sessions";
+const T3_CODEX_TASK_DESCRIPTION =
+  "Temporary workaround until T3 handles Codex session cleanup natively: https://github.com/pingdotgg/t3code/discussions/62290";
 // Claude Code reads ~/.claude/CLAUDE.md, never ~/.claude/AGENTS.md; a relative import resolves beside the file.
 const IMPORT = Buffer.from("@AGENTS.md\n");
 interface PluginsConfig {
@@ -150,15 +168,92 @@ function keep(path: string): string {
   return backup;
 }
 
+export interface ScheduledTaskInfo {
+  exists: boolean;
+  execute?: string;
+  arguments?: string;
+  description?: string;
+}
+
+/** Generate a tiny WSH launcher so Windows Task Scheduler runs node.exe with no console window flash. */
+export function hiddenNodeVbs(nodeExe: string, scriptPath: string): string {
+  const quoteVbs = (value: string) => value.replaceAll('"', '""');
+  const command = `""${quoteVbs(nodeExe)}"" ""${quoteVbs(scriptPath)}"" --apply`;
+  return [
+    "' Temporary workaround until T3 archives Codex sessions natively:",
+    "' https://github.com/pingdotgg/t3code/discussions/62290",
+    'Set sh = CreateObject("WScript.Shell")',
+    `code = sh.Run("${command}", 0, True)`,
+    "WScript.Quit code",
+    "",
+  ].join("\r\n");
+}
+
+export function scheduledTaskMatches(
+  current: ScheduledTaskInfo,
+  want: { execute: string; arguments: string; description: string },
+): boolean {
+  if (!current.exists) return false;
+  return (
+    (current.execute ?? "").trim().toLowerCase() === want.execute.trim().toLowerCase() &&
+    (current.arguments ?? "").trim().toLowerCase() === want.arguments.trim().toLowerCase() &&
+    (current.description ?? "").trim() === want.description.trim()
+  );
+}
+
+function queryScheduledTask(taskName: string): ScheduledTaskInfo {
+  const script = [
+    "$t = Get-ScheduledTask -TaskName $env:AGENTS_TASK_NAME -ErrorAction SilentlyContinue",
+    "if (-not $t) { '{\"exists\":false}' } else {",
+    "  $a = $t.Actions | Select-Object -First 1",
+    "  @{ exists = $true; execute = [string]$a.Execute; arguments = [string]$a.Arguments; description = [string]$t.Description } | ConvertTo-Json -Compress",
+    "}",
+  ].join("\n");
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: { ...process.env, AGENTS_TASK_NAME: taskName },
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim() || `powershell exited with ${result.status ?? "error"}`);
+  }
+  return JSON.parse(result.stdout.trim() || '{"exists":false}') as ScheduledTaskInfo;
+}
+
+function registerScheduledTask(want: { name: string; execute: string; arguments: string; description: string }): void {
+  const script = [
+    "$action = New-ScheduledTaskAction -Execute $env:AGENTS_TASK_EXE -Argument $env:AGENTS_TASK_ARGS",
+    "$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)",
+    "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew",
+    "Register-ScheduledTask -TaskName $env:AGENTS_TASK_NAME -Description $env:AGENTS_TASK_DESC -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null",
+  ].join("\n");
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: {
+      ...process.env,
+      AGENTS_TASK_NAME: want.name,
+      AGENTS_TASK_DESC: want.description,
+      AGENTS_TASK_EXE: want.execute,
+      AGENTS_TASK_ARGS: want.arguments,
+    },
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim() || `powershell exited with ${result.status ?? "error"}`);
+  }
+}
+
 async function main(): Promise<number> {
   let apply: boolean;
   let cloud: boolean;
+  let skipScheduledTasks: boolean;
   try {
     const { values } = parseArgs({
       options: {
         apply: { type: "boolean", default: false },
         cloud: { type: "boolean", default: false },
         unattended: { type: "boolean", default: false },
+        "no-scheduled-tasks": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -168,11 +263,15 @@ async function main(): Promise<number> {
     }
     apply = Boolean(values.apply);
     cloud = Boolean(values.cloud || values.unattended);
+    skipScheduledTasks = Boolean(values["no-scheduled-tasks"]);
   } catch (e) {
     console.error(`${(e as Error).message}\n\n${HELP}`);
     return 2;
   }
-  const required = cloud ? [SHARED, CLAUDE, ANTIGRAVITY, PLUGINS] : [SHARED, LOCAL, CLAUDE, ANTIGRAVITY, PLUGINS];
+  const installT3Cleanup = process.platform === "win32" && !cloud && existsSync(join(homedir(), ".t3", "userdata"));
+  const required = cloud
+    ? [SHARED, CLAUDE, ANTIGRAVITY, PLUGINS]
+    : [SHARED, LOCAL, CLAUDE, ANTIGRAVITY, PLUGINS, ...(installT3Cleanup ? [T3_CODEX_CLEANUP] : [])];
   const missing = required.find((p) => !existsSync(p));
   if (missing) {
     console.error(`Error: ${missing} is missing.`);
@@ -191,6 +290,15 @@ async function main(): Promise<number> {
     [join(homedir(), ".gemini", "AGENTS.md"), geminiText],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
   ];
+  const t3CodexDir = join(homedir(), "AppData", "Local", "T3CodexArchive");
+  const t3CodexScript = join(t3CodexDir, "t3-codex-cleanup.ts");
+  const t3CodexVbs = join(t3CodexDir, "run-hidden.vbs");
+  if (installT3Cleanup) {
+    targets.push(
+      [t3CodexScript, readFileSync(T3_CODEX_CLEANUP)],
+      [t3CodexVbs, Buffer.from(hiddenNodeVbs(process.execPath, t3CodexScript), "utf8")],
+    );
+  }
   for (const [name, target] of [
     ["~/.claude/settings.json", () => settingsTarget(plugins)],
     ["~/.gemini/config/skills.json", geminiSkillsTarget],
@@ -220,14 +328,37 @@ async function main(): Promise<number> {
     join(homedir(), ".claude", "trials"),
     join(homedir(), ".claude", "hooks", "installed-skills.json"),
     join(homedir(), ".agents", "installed-skills.json"),
+    ...(installT3Cleanup
+      ? [join(t3CodexDir, "archive.py"), join(t3CodexDir, "__pycache__"), join(t3CodexDir, ".ruff_cache")]
+      : []),
   ].filter((p) => existsSync(p) || isLink(p));
+
+  const wantTask =
+    installT3Cleanup && !skipScheduledTasks
+      ? {
+          name: T3_CODEX_TASK,
+          execute: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "wscript.exe"),
+          arguments: `//B //Nologo "${t3CodexVbs}"`,
+          description: T3_CODEX_TASK_DESCRIPTION,
+        }
+      : null;
+  let taskStale = false;
+  if (wantTask) {
+    try {
+      taskStale = !scheduledTaskMatches(queryScheduledTask(wantTask.name), wantTask);
+    } catch (e) {
+      console.error(`Error: could not inspect scheduled task "${wantTask.name}": ${(e as Error).message}`);
+      return 2;
+    }
+  }
 
   if (!apply) {
     for (const [path] of targets)
       console.log(`${stale.some(([p]) => p === path) ? "would replace" : "matches"}: ${path}`);
     for (const file of retiredPaths) console.log(`would remove (retired): ${file}`);
-    if (stale.length || retiredPaths.length) console.log("Run with --apply to install.");
-    return stale.length || retiredPaths.length ? 1 : 0;
+    if (wantTask) console.log(`${taskStale ? "would configure" : "matches"} scheduled task: ${wantTask.name}`);
+    if (stale.length || retiredPaths.length || taskStale) console.log("Run with --apply to install.");
+    return stale.length || retiredPaths.length || taskStale ? 1 : 0;
   }
   for (const file of retiredPaths) {
     rmSync(file, { recursive: true, force: true });
@@ -240,8 +371,19 @@ async function main(): Promise<number> {
     writeFileSync(path, want);
     console.log(`installed ${path}`);
   }
-  if (!stale.length && !retiredPaths.length) console.log("Everything already matches.");
+  if (wantTask && taskStale) {
+    try {
+      registerScheduledTask(wantTask);
+      console.log(`configured scheduled task: ${wantTask.name}`);
+    } catch (e) {
+      console.error(`Error: could not configure scheduled task "${wantTask.name}": ${(e as Error).message}`);
+      return 2;
+    }
+  }
+  if (!stale.length && !retiredPaths.length && !taskStale) console.log("Everything already matches.");
   return 0;
 }
 
-process.exitCode = await main();
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main();
+}
