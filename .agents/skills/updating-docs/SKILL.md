@@ -16,25 +16,16 @@ Keep a fact in git only when the code cannot show it and a reader would otherwis
 | Recovery page | Only steps a person must do after automation fails | One screen per task |
 | Decision record | Costly comparisons and rejected options worth remembering | One page each |
 
-Explain any extra document in the pull request. Follow project conventions. These sizes are guides, never word caps. Only trim the whole set when asked.
+Follow project conventions. These sizes are guides, never word caps. Only trim the whole set when asked.
 
-- Keep each fact in one place and link to it elsewhere. Leave flags, defaults, settings and lists in code. Automate repeatable steps.
-- Keep discussion, bugs and next steps in issues or pull requests. Put one-off migrations, tuning runs and experiment logs in the pull request.
+- Keep each fact in one place and link to it elsewhere. Leave flags, defaults, settings and lists in code.
+- Keep discussion, bugs and next steps in issues or pull requests, with one-off migrations, tuning runs and experiment logs.
 - Keep shared instructions portable with `AGENTS.md` and `.agents/skills/`. Omit tool-specific paths and flags. Avoid repeating user instructions.
 
 ## Editing
 
-1. Read the commits since each document last changed. Verify claims, paths, commands and options against the code. Check counts at the source and recheck related numbers, figures and captions.
-2. Correct stale lines in place and delete obsolete ones. Keep history in git. Report code that contradicts a correct doc.
-3. Lead with one sentence and the most common task. Put detail behind links or collapsible sections. Use short noun headings, tables for repeated fields, numbered steps and one copyable command per job. Write plainly and cut sales language.
-4. For a shared sketch, use `whiteboarding` if installed. Otherwise sketch the request flow on the existing board. For docs, prefer a hand-drawn SVG over Mermaid. Save it beside the doc and link it.
-5. Align SVG boxes by both edges, centre labels or use a consistent inset, and leave at least 12px of padding. Reflow the grid when adding parts. Render and measure labels against their boxes with `getBBox`.
-6. Make project checks fail on broken links, anchors, backticked repo paths, tasks and references from code comments to docs or records. Use `lychee --offline --include-fragments` for links and anchors, then test the rest separately.
-7. Review `git diff --stat`. Offset new sections by cutting as much elsewhere.
-
-## Report
-
-For a docs update, finish with this table and one line on what stayed unchanged and why.
-
-| Where | Was | Now |
-|---|---|---|
+- Verify claims, paths, commands and counts against the code. Report code that contradicts a correct doc.
+- Correct stale lines in place and delete obsolete ones, without noting the removal. Offset new sections by cutting as much elsewhere.
+- Lead with one sentence and the most common task. Put detail behind links or collapsible sections. Write plainly and cut sales language.
+- For docs, prefer a hand-drawn SVG over Mermaid, saved beside the doc. Align boxes by both edges, leave at least 12px of padding, then render it and measure labels against their boxes with `getBBox`.
+- Make project checks fail on broken links, anchors, backticked repo paths and references from code comments to docs. Use `lychee --offline --include-fragments` for links and anchors.

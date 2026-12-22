@@ -14,7 +14,6 @@ Edit skills in `.agents/skills/` in this repository. Install them for every agen
 | [updating-docs](.agents/skills/updating-docs/SKILL.md) | by itself | Keeps docs and posts accurate, short and easy to scan. |
 | [recording-learnings](.agents/skills/recording-learnings/SKILL.md) | by itself | Puts each lesson, rule or decision in its one home in git, and keeps `AGENTS.md` short. |
 | [shipping-prs](.agents/skills/shipping-prs/SKILL.md) | by itself | Takes a finished change to a merged pull request: checks and proportional review at once, every comment resolved, the merge, then nothing left over. |
-| [comparing-options](.agents/skills/comparing-options/SKILL.md) | by itself | Decides from evidence: one question, the ground truth, a fair repeated comparison; and the loop for making something faster. |
 | [fixing-bugs](.agents/skills/fixing-bugs/SKILL.md) | by itself | Fixes a bug's cause everywhere it occurs: reproduces it first, closes every place that shares it, and stops its return. |
 | [using-linear](.agents/skills/using-linear/SKILL.md) | by itself | Lists open work with `queue`, reads issues together with `read` and previews GraphQL edits to issues, views and workflows. |
 | [using-discord](.agents/skills/using-discord/SKILL.md) | by itself | Reads, searches and posts Discord messages with single web requests, so nothing stays running. |
@@ -30,7 +29,7 @@ The author's machines use `npm run install-home -- --apply` instead, which downl
 
 ## Instructions, hooks and plugins
 
-[home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and third-party Claude Code plugins. Install: `npm run install-home -- --apply`.
+[home/AGENTS.md](home/AGENTS.md), [home/local.md](home/local.md), [home/claude.md](home/claude.md), [home/antigravity.md](home/antigravity.md), and [home/plugins.json](home/plugins.json): shared rules, local-machine rules, per-agent adapters, and the Claude Code plugins to install or remove (none installed now: a skill works in every agent, a plugin only in Claude Code). Install: `npm run install-home -- --apply`.
 
 That also installs [home/hooks/require-skill.mjs](home/hooks/require-skill.mjs) for Claude Code, Codex and Antigravity (safety and git invariants only: explicit commit paths, no AI attribution, green checks before merge or push to `main`, no edits to installed copies, no skills searched for on or installed from the public marketplace, and no long foreground sleeps in Claude Code). Codex skips a hook nobody has trusted, so the install has Codex trust this one and fails if Codex still would not run it. The install turns Claude Code's auto memory and AI attribution off in `~/.claude/settings.json`. On Windows with T3 Code installed, it also registers [tools/t3-codex-cleanup.ts](tools/t3-codex-cleanup.ts) as a temporary scheduled task until [T3 handles Codex session archiving natively](https://github.com/pingdotgg/t3code/discussions/62290).
 

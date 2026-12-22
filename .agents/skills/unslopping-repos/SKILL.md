@@ -22,7 +22,7 @@ Ask which mode applies if the user did not say:
 - **Short, verified living docs:** A concise `AGENTS.md` (purpose, check command, routing table, project-wide rules only) and living docs (`updating-docs`; if not installed, drop status/history pages and keep diagrams in standalone `.svg` files) with CI checking links and repo paths.
 - **Safe by default:** Previews and backups before irreversible mutations, atomic writes on mutable state, and secrets kept out of code and tests.
 
-## Traps
+## Before deleting or adding a check
 
 - **Verify risky deletions against live data:** Check that filename, cache, or manifest changes will not orphan existing user files or re-trigger paid API calls.
 - **Test new linter rules on a real violation:** Negated ignore globs can cancel each other out silently, and broad rule groups can conflict with intentional project conventions.
