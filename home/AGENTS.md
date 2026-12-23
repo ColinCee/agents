@@ -21,14 +21,14 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never print, commit, unlock or ask in chat for a secret; he enters it himself or in a private card.
 - Private records go in the `notes` repository.
+- Check every possible gap, however minor, then fix or file it; ask him only what stays undecided.
 - File bugs, requests and proven improvements to Linear Ready (default DEV, override ORR), cite IDs in PRs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; remove duplicates and fix every place a fault lives.
 - Write no comments except a brief why the code cannot show.
 - Check built-in tool rules and maintained libraries before writing custom checks or helpers.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
-- Logic is typed and tested; a shell script only calls one program.
-- New tooling: uv, ruff, ty; TypeScript, pnpm, Biome, Vitest.
+- Type and test logic, with uv, ruff, ty or TypeScript, pnpm, Biome, Vitest; a shell script only calls one program.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Commit only the paths you changed (`git commit -- <paths>`) and ship by pull request after checks pass.
 - In Claude or Codex, run code-search subagents on medium Sonnet or Sol, building and reviewing ones on the main model.
