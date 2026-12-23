@@ -188,12 +188,49 @@ describe("Linear shortcuts", () => {
     });
   });
 
+  test("archives finished issues from every page, only with --apply, and never above open work", async () => {
+    const sent: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => {
+      const { query, variables } = JSON.parse(String(init?.body));
+      sent.push({ query, variables });
+      if (query.includes("query Teams")) return reply({ teams: { nodes: [{ key: "T" }] } });
+      if (query.includes("query Open"))
+        return reply({ issues: page([{ id: "open", parent: { id: "c", parent: { id: "d", parent: null } } }]) });
+      if (query.includes("mutation")) return reply({ i0: { success: true }, i1: { success: false } });
+      return reply({
+        issues: variables.after
+          ? page([
+              { id: "b", identifier: "T-2" },
+              { id: "c", identifier: "T-3" },
+              { id: "d", identifier: "T-4" },
+            ])
+          : page([{ id: "a", identifier: "T-1" }], "next"),
+      });
+    });
+    const archives = () => sent.filter((request) => isMutation(request.query)).map((request) => request.variables);
+
+    const preview = await run(["archive", "T"], env);
+    expect(preview.stdout).toBe("Dry run, would archive 2 finished. T-1 T-2\nKept, with open sub-issues: T-3 T-4\n");
+    expect(archives()).toEqual([]);
+
+    const applied = await run(["archive", "T", "--apply"], env);
+    expect(archives()).toEqual([{ id0: "a", id1: "b" }]);
+    expect(applied).toMatchObject({ code: 1, stderr: expect.stringContaining("did not archive T-2") });
+  });
+
+  test("a mistyped team is an error, not nothing to archive", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(reply({ teams: { nodes: [] } }));
+    expect(await run(["archive", "X"], env)).toMatchObject({ code: 1, stderr: expect.stringContaining("Team X") });
+  });
+
   test("rejects mixed raw operations and invalid read commands before authentication", async () => {
     for (const args of [
       ["read"],
       ["queue", "A", "B"],
       ["queue", "A", "--states"],
       ["read", "T-1", "--apply"],
+      ["queue", "A", "--apply"],
+      ["archive"],
       ["read", "T-1", "--query", "mutation { write }"],
       ["read", "1", "2", "3", "4", "5", "6"],
     ]) {

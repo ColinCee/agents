@@ -13,6 +13,7 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TE
 
 - `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique exact name. Verify the returned ID since teams can share projects.
 - `read TEAM-123 TEAM-124` gets up to five issues with descriptions and comments in one call. Add `--states` for workflow IDs. Use `--json` for issue URLs or machine input.
+- `archive TEAM` lists that team's finished issues, and `--apply` archives them, except one with open sub-issues, which Linear would archive too. On the free plan every unarchived issue counts toward the limit, finished or not, and at the limit none can be created. `read` still finds an archived issue. Lists need `includeArchived: true`, and reopening one needs `issueUnarchive`.
 - For other operations or incomplete pages, use `--file operation.graphql` with UTF-8 and follow cursors with `after`. Inline quotes can break on Windows. Inspect unknown inputs with `__type`.
 
 ## Pickup and edits
@@ -21,7 +22,7 @@ Follow repository routing, priority and label rules. Recheck state, assignee, co
 
 Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. Read back changed fields and URL independently, especially before retrying a timeout.
 
-- File one issue per cause with `issueCreate` (team, project, state, title), after checking open issues with `queue` and recently done ones via `--file`. Never rule out places that share the cause. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
+- File one issue per cause with `issueCreate` (team, project, state, title), after checking open issues with `queue` and recently done ones via `--file` with `includeArchived: true`. Never rule out places that share the cause. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
 - File bugs and requested work straight away, saying whether a bug was reproduced. Try an improvement idea first, in the same session, and file it only if the gain is real, with what the trial showed and the result to reach, as numbers where possible. If the trial needs its own session, file one question with the result that would drop it. It ends in a pull request, a ready issue or a dropped idea, never findings alone.
 - Use `commentCreate`, `issueRelationCreate` (check direction) and `attachmentLinkURL` (check existing PR links).
 

@@ -10,15 +10,17 @@ Queries run immediately; mutations print a dry-run preview unless --apply is pas
 
   node linear-graphql.mjs queue <project UUID or exact name> [--json]
   node linear-graphql.mjs read <issue key or UUID>... [--states] [--json]
+  node linear-graphql.mjs archive <team key>... [--apply] [--json]
   node linear-graphql.mjs (--query <gql> | --file <path>) [--vars <json>] [--apply] [--json]
 
 queue           Open issues by milestone and priority, including active blockers
 read            Up to five issues with descriptions and comments
+archive         Archive every finished issue in these teams, since they count toward a free plan's issue limit
 --states        Include workflow state IDs with read
 --query <gql>   Inline GraphQL query or mutation
 --file <path>   Read the GraphQL document from a UTF-8 file
 --vars <json>   JSON object of GraphQL variables (default: {})
---apply         Execute a GraphQL mutation (omitting it reports a dry run)
+--apply         Execute a GraphQL mutation or archive (omitting it reports a dry run)
 --json          Print compact single-line JSON to stdout
 --help          Show this help and exit 0
 
@@ -71,6 +73,7 @@ function formatOutput(value, compact) {
     const clipped = raw.slice(0, OUTPUT_LIMIT_BYTES);
     return { text: `${clipped}\n... [truncated at ${OUTPUT_LIMIT_BYTES} bytes]`, truncated: true };
 }
+const FINISHED = ["completed", "canceled", "duplicate"];
 // Keep nested pages small enough for a full queue under Linear’s query complexity limit.
 const FIELDS = `identifier title priority state { name } assignee { name } projectMilestone { name sortOrder }
   labels(first: 10) { pageInfo { hasNextPage } nodes { name parent { name } } }
@@ -83,7 +86,7 @@ function complete(page, field) {
 function summary(issue) {
     const labels = complete(issue.labels, "labels").map((l) => (l.parent ? `${l.parent.name}=${l.name}` : l.name));
     const blockedBy = complete(issue.inverseRelations, "relations")
-        .filter((r) => r.type === "blocks" && !["completed", "canceled"].includes(r.issue.state.type))
+        .filter((r) => r.type === "blocks" && !FINISHED.includes(r.issue.state.type))
         .map((r) => r.issue.identifier);
     return [
         issue.identifier,
@@ -103,7 +106,7 @@ async function queue(request, project) {
     // Two matches detect ambiguous names. Fetch up to one standard page per request.
     const query = `query Queue($project: ${filter === "id" ? "ID" : "String"}!, $after: String) {
     projects(first: 2, filter: { ${filter}: { eq: $project } }) {
-      nodes { id name issues(first: 50, after: $after, filter: {state: {type: {nin: ["completed","canceled"]}}}) {
+      nodes { id name issues(first: 50, after: $after, filter: {state: {type: {nin: ${JSON.stringify(FINISHED)}}}}) {
         pageInfo { hasNextPage endCursor } nodes { ${FIELDS} }
       } }
     }
@@ -170,6 +173,63 @@ async function readIssues(request, keys, states) {
     const statesByTeam = Array.from(workflows, ([key, states]) => `${key} states ${states}`);
     return { data: issues, text: [text, ...statesByTeam].join("\n") };
 }
+async function everyPage(request, query, variables) {
+    const nodes = [];
+    let after;
+    do {
+        const { issues } = (await request(query, { ...variables, after }));
+        nodes.push(...issues.nodes);
+        const { hasNextPage, endCursor } = issues.pageInfo;
+        if (hasNextPage && (!endCursor || endCursor === after))
+            throw Error("Incomplete issues. Try again.");
+        after = hasNextPage ? endCursor : undefined;
+    } while (after);
+    return nodes;
+}
+async function archive(request, teams, apply) {
+    const found = (await request(`query Teams($teams: [String!]!) { teams(filter: { key: { in: $teams } }) { nodes { key } } }`, {
+        teams,
+    }));
+    const missing = teams.filter((key) => !found.teams.nodes.some((team) => team.key === key));
+    if (missing.length)
+        throw Error(`Team ${missing.join(", ")} not found. Use its key, as in TEAM-123.`);
+    const finished = JSON.stringify(FINISHED);
+    // Archiving an issue archives its sub-issues too, so one above open work must stay. Ten levels is deeper than plans nest.
+    const ancestors = `${"parent { id ".repeat(10)}${"}".repeat(10)}`;
+    const open = await everyPage(request, `query Open($after: String) {
+    issues(first: 50, after: $after, filter: { parent: { null: false }, state: { type: { nin: ${finished} } } }) {
+      pageInfo { hasNextPage endCursor } nodes { id ${ancestors} }
+    }
+  }`, {});
+    const aboveOpen = new Set();
+    for (const issue of open)
+        for (let up = issue.parent; up; up = up.parent)
+            aboveOpen.add(up.id);
+    const all = await everyPage(request, `query Finished($teams: [String!]!, $after: String) {
+    issues(first: 250, after: $after, filter: { team: { key: { in: $teams } }, state: { type: { in: ${finished} } } }) {
+      pageInfo { hasNextPage endCursor } nodes { id identifier }
+    }
+  }`, { teams });
+    const issues = all.filter((issue) => !aboveOpen.has(issue.id));
+    const kept = all.filter((issue) => aboveOpen.has(issue.id)).map((issue) => issue.identifier);
+    // Fifty archives in one request finish well inside the timeout.
+    for (let start = 0; apply && start < issues.length; start += 50) {
+        const batch = issues.slice(start, start + 50);
+        const args = batch.map((_, i) => `$id${i}: String!`);
+        const archives = batch.map((_, i) => `i${i}: issueArchive(id: $id${i}) { success }`);
+        const done = (await request(`mutation Archive(${args.join(",")}) { ${archives.join(" ")} }`, Object.fromEntries(batch.map((issue, i) => [`id${i}`, issue.id]))));
+        const failed = batch.filter((_, i) => !done[`i${i}`]?.success).map((issue) => issue.identifier);
+        if (failed.length)
+            throw Error(`Linear did not archive ${failed.join(", ")}.`);
+    }
+    const names = issues.map((issue) => issue.identifier);
+    const lines = [
+        `${apply ? "Archived" : "Dry run, would archive"} ${names.length} finished. ${names.join(" ")}`.trim(),
+    ];
+    if (kept.length)
+        lines.push(`Kept, with open sub-issues: ${kept.join(" ")}`);
+    return { data: { applied: apply, issues: names, kept }, text: lines.join("\n") };
+}
 export async function run(argv, env = process.env) {
     let positionals;
     let values;
@@ -200,18 +260,19 @@ export async function run(argv, env = process.env) {
     if (command !== undefined) {
         // Cap batches to keep full descriptions and comment threads within the output budget.
         const valid = command === "queue"
-            ? ids.length === 1 && !values.states
-            : command === "read" && ids.length >= 1 && ids.length <= 5;
+            ? ids.length === 1 && !values.states && !values.apply
+            : command === "archive"
+                ? ids.length >= 1 && !values.states
+                : command === "read" && ids.length >= 1 && ids.length <= 5 && !values.apply;
         if (values.query !== undefined ||
             values.file !== undefined ||
             values.vars !== undefined ||
-            values.apply ||
             ids.some((id) => !id.trim()) ||
             !valid) {
             return {
                 code: 2,
                 stdout: "",
-                stderr: "Expected queue <project> or read <1-5 issue IDs> [--states]. Only --json works with both.\n",
+                stderr: "Expected queue <project>, read <1-5 issue IDs> [--states] or archive <team key>... [--apply]. All take --json.\n",
             };
         }
     }
@@ -219,7 +280,7 @@ export async function run(argv, env = process.env) {
         return {
             code: 2,
             stdout: "",
-            stderr: "Use queue, read or exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
+            stderr: "Use queue, read, archive or exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
         };
     }
     let query = values.query ?? "";
@@ -280,7 +341,9 @@ export async function run(argv, env = process.env) {
         try {
             const result = command === "queue"
                 ? await queue(request, ids[0])
-                : await readIssues(request, ids, Boolean(values.states));
+                : command === "archive"
+                    ? await archive(request, ids, Boolean(values.apply))
+                    : await readIssues(request, ids, Boolean(values.states));
             const text = compact ? JSON.stringify(result.data) : result.text;
             if (Buffer.byteLength(text) > OUTPUT_LIMIT_BYTES)
                 throw Error("Result too large. Request fewer issues or paginate with --file.");
