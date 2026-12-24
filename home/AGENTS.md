@@ -22,7 +22,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Never print, commit, unlock or ask in chat for a secret; he enters it himself or in a private card.
 - Private records go in the `notes` repository.
 - Check every possible gap, however minor, then fix or file each real one; ask him only what stays undecided.
-- File bugs, requests and proven improvements to Linear Ready (default DEV, override ORR), cite IDs in PRs, one session each.
+- File bugs, requests and proven improvements to Linear Ready (default DEV, override BSE), cite IDs in PRs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Build only what is needed, one way per job; remove duplicates and fix every place a fault lives.
 - Write no comments except a brief why the code cannot show.
