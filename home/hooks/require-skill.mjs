@@ -302,7 +302,7 @@ if (isShell) {
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))) && !inOwnWorktree())
     refuse(
-      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work; a worktree of your own needs no paths.",
+      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work. In a worktree of your own it needs no paths, if the whole command, quoted text included, has no ` -C` and no `cd` but one to a plain path at its start (no `~`, `$` or bare backslash): send the rest as a separate command.",
     );
   const ships = (text) => commit.test(text) || at("gh", "pr\\s+(create|edit)\\b").test(text);
   if (ships(bare) || ships(plain)) {

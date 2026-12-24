@@ -78,6 +78,23 @@ test("calls sent together count their wait once, against the slow one", () => {
   expect(rows("Slowest")).toMatchObject([{ name: "make", seconds: 100, calls: 1 }]);
 });
 
+test("a wait for a subagent is not blamed on the commands sent with it", () => {
+  const batch = "m1";
+  const sent = [...call("", 900, { batch, name: "Agent" }), ...call("git commit -m x; make all", 900, { batch })];
+  session("-game/one.jsonl", [...sent, ...five()]);
+  expect(rows("Waits near")).toMatchObject([{ name: "Agent", seconds: 900 }]);
+});
+
+test.each([
+  ["runs in the background", 900, { content: "Async agent launched successfully." }],
+  ["was refused", 900, { failed: true }],
+  ["came back long before", 30, {}],
+])("a subagent that %s does not take the whole wait", (_, seconds, fake) => {
+  const agent = call("", seconds, { ...fake, batch: "m1", name: "Agent" });
+  session("-game/one.jsonl", [...agent, ...call("make all", 900, { batch: "m1" }), ...five()]);
+  expect(rows("Waits near")).toMatchObject([{ seconds: 450 }, { seconds: 450 }]);
+});
+
 test("a call copied into a continued session counts once, and refusals group by reason", () => {
   const refused = (n: number) =>
     call("git commit -m x", 1, { content: `PreToolUse:Bash hook error: [node "h"]: Name paths ${n}`, failed: true });

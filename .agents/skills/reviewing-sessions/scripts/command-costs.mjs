@@ -23,6 +23,7 @@ const ROWS = 10; // a reviewer can look into a few causes a day, so a longer lis
 const REAL_SESSION_CALLS = 5; // fewer is a gated or abandoned session, which is no evidence of how agents work
 const LONG_WAIT_S = 110; // Claude Code stops a command at 120 s by default, so this is a wait that hit or neared it
 const PICTURE_CHARS = 6000; // a screenshot costs about 1,700 tokens, as much as this much text
+const TOGETHER_MS = 10_000; // calls sent together report back within moments of the slowest one
 const DAY_MS = 86_400_000;
 const CHUNK_BYTES = 1 << 20; // a session file can be larger than the longest string Node can hold
 const textOf = (content) => typeof content === "string"
@@ -132,7 +133,10 @@ const without = (names, small) => {
     const big = names.filter((name) => !small.test(name));
     return big.length ? big : names;
 };
-/** Calls sent together, as one: only the time until the last came back is known, so it is counted once. */
+/**
+ * Calls sent together, as one: only the time until the last came back is known, so it is counted once. When a
+ * subagent was among the last back, the wait is its own.
+ */
 function batches(calls) {
     const groups = new Map();
     for (const call of calls)
@@ -140,12 +144,17 @@ function batches(calls) {
     return [...groups.values()].map((group) => {
         const first = group.reduce((a, b) => (a.from <= b.from ? a : b));
         const ran = group.flatMap((call) => (isShell(call) ? programs(call.command) : [call.tool]));
-        const slow = ran.filter((name) => !INSTANT.test(name) && !QUICK_TOOLS.test(name));
+        const last = Math.max(...group.map((call) => call.to));
+        const waited = group.some((call) => call.tool === "Agent" &&
+            !call.failed &&
+            last - call.to < TOGETHER_MS &&
+            !/^Async agent launched/.test(call.output));
+        const slow = waited ? ["Agent"] : ran.filter((name) => !INSTANT.test(name) && !QUICK_TOOLS.test(name));
         return {
             session: first.session,
             at: first.at,
             names: [...new Set(slow.length ? slow : ran)],
-            seconds: (Math.max(...group.map((call) => call.to)) - first.from) / 1000,
+            seconds: (last - first.from) / 1000,
             chars: 0,
         };
     });
@@ -196,7 +205,11 @@ function reason(call) {
         .replace(/[\da-f]{7,}|\d+/gi, "N")
         .slice(0, 110);
 }
-const fileName = (path) => /\.(png|jpe?g|webp|gif)$/i.test(path) ? "pictures" : /tool-results/.test(path) ? "output too long to show, read back" : basename(path.replaceAll("\\", "/"));
+const fileName = (path) => /\.(png|jpe?g|webp|gif)$/i.test(path)
+    ? "pictures"
+    : /tool-results/.test(path)
+        ? "output too long to show, read back"
+        : basename(path.replaceAll("\\", "/"));
 const SECTIONS = {
     "Slowest, by seconds": "seconds",
     "Waits near the time limit, by seconds": "seconds",
