@@ -11,7 +11,7 @@ Run `node scripts/linear-graphql.mjs` from this skill or use its absolute path. 
 sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TEAM-123"
 ```
 
-- `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique exact name. Verify the returned ID since teams can share projects.
+- `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique name. Verify the returned ID since teams can share projects.
 - `read TEAM-123 TEAM-124` gets up to five issues with descriptions and comments in one call. Add `--states` for workflow IDs. Use `--json` for issue URLs or machine input.
 - `update TEAM-123 --state working --label opus-5.6 --comment-file note.md` changes an issue and comments on it in one call. `--body-file` there replaces the whole description. It looks every name up, and a label replaces the one its group had. `--help` lists the other flags.
 - `create TEAM --project big-game --milestone first-win --priority 2 --state ready --body-file issue.md` files one, titled by the file's first line.

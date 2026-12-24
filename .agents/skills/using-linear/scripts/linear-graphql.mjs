@@ -8,7 +8,7 @@ const OUTPUT_LIMIT_BYTES = 120_000; // cap huge introspection/list responses so 
 const HELP = `Run a Linear GraphQL query or mutation using LINEAR_API_KEY.
 Queries run immediately; mutations print a dry-run preview unless --apply is passed.
 
-  node linear-graphql.mjs queue <project UUID or exact name> [--json]
+  node linear-graphql.mjs queue <project UUID or name> [--json]
   node linear-graphql.mjs read <issue key or UUID>... [--states] [--json]
   node linear-graphql.mjs update <issue key> [--state S] [--label L]... [--remove-label L]... [--priority 0-4]
                                  [--milestone M] [--body-file F] [--comment-file F] [--apply] [--json]
@@ -111,10 +111,11 @@ function summary(issue) {
         .join(" | ");
 }
 async function queue(request, project) {
-    const filter = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(project) ? "id" : "name";
+    const byId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(project);
+    const spaced = project.replaceAll("-", " ");
     // Two matches detect ambiguous names. Fetch up to one standard page per request.
-    const query = `query Queue($project: ${filter === "id" ? "ID" : "String"}!, $after: String) {
-    projects(first: 2, filter: { ${filter}: { eq: $project } }) {
+    const query = `query Queue($project: ${byId ? "ID!" : "String!, $spaced: String!"}, $after: String) {
+    projects(first: 2, filter: { ${byId ? "id: { eq: $project }" : "or: [{ name: { eqIgnoreCase: $project } }, { name: { eqIgnoreCase: $spaced } }]"} }) {
       nodes { id name issues(first: 50, after: $after, filter: {state: {type: {nin: ${JSON.stringify(FINISHED)}}}}) {
         pageInfo { hasNextPage endCursor } nodes { ${FIELDS} }
       } }
@@ -124,7 +125,7 @@ async function queue(request, project) {
     let after = null;
     let id;
     for (;;) {
-        const data = (await request(query, { project, after }));
+        const data = (await request(query, { project, ...(!byId && { spaced }), after }));
         const [match, duplicate] = data.projects.nodes;
         if (!match || duplicate || (id && match.id !== id))
             throw Error("Expected one matching project. Check the name or use its UUID.");
