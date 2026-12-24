@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node 22 or later, network access, and LINEAR_API_KEY in the environment.
 ---
 
-Run `node scripts/linear-graphql.mjs` from this skill or use its absolute path. With SOPS, wrap the command once.
+Run `node scripts/linear-graphql.mjs` from this skill or use its absolute path. With SOPS, wrap the command once, on the file the user's rules name.
 
 ```sh
 sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TEAM-123"
@@ -13,19 +13,22 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TE
 
 - `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique exact name. Verify the returned ID since teams can share projects.
 - `read TEAM-123 TEAM-124` gets up to five issues with descriptions and comments in one call. Add `--states` for workflow IDs. Use `--json` for issue URLs or machine input.
+- `update TEAM-123 --state working --label opus-5.6 --comment-file note.md` changes an issue and comments on it in one call. It looks every name up, and a label replaces the one its group had. `--help` lists the other flags.
+- `create TEAM --project big-game --milestone first-win --priority 2 --state ready --body-file issue.md` files one, titled by the file's first line.
+- Write names with `-` for spaces: `sops exec-env` loses the quotes inside its command on Windows. `-` as a file reads stdin, so a heredoc after the command needs no temporary file.
 - `archive TEAM` lists that team's finished issues, and `--apply` archives them, except one with open sub-issues, which Linear would archive too. On the free plan every unarchived issue counts toward the limit, finished or not, and at the limit none can be created. `read` still finds an archived issue. Lists need `includeArchived: true`, and reopening one needs `issueUnarchive`.
-- For other operations or incomplete pages, use `--file operation.graphql` with UTF-8 and follow cursors with `after`. Inline quotes can break on Windows. Inspect unknown inputs with `__type`.
+- Only for what these cannot do, or incomplete pages, use `--file operation.graphql` with UTF-8 and follow cursors with `after`. Inline quotes can break on Windows. Inspect unknown inputs with `__type`.
 
 ## Pickup and edits
 
 Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming. Record worktree and branch.
 
-Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. Read back changed fields and URL independently, especially before retrying a timeout.
+Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. `update` and `create` print the changed issue. After any other write or a timeout, read it back before retrying.
 
 - File one issue per cause, not per symptom, listing every place it shows. Before filing, read the open issues (`queue`) and recently done ones (`--file` with `includeArchived: true`) that touch the same function, path or rule. Ask what one change would have prevented this fault and those, not whether they are the same bug: faults mended one by one in different lines can share a cause, such as a step kept in several copies. If the code or those issues show there is one, make that change the issue, naming every fault it explains: widen an open issue that covers it, or file a new one and close as duplicates the open ones it fully covers that nobody has started. Tell whoever is working on the others. Name a done issue in the description, never reopen or relate it (Linear refuses relations to an archived issue). If no such change shows, file the fault alone. Never rule out places that share the cause.
-- Create it with `issueCreate` (team, project, state, title, priority, and a milestone where the project has them), since pickup puts issues without a priority or milestone last. For `issueUpdate` use UUID, `stateId`, `addedLabelIds` and `removedLabelIds` as needed. Preserve unrelated labels.
+- `create` it with a project, state, priority, and a milestone where the project has them, since pickup puts issues without a priority or milestone last.
 - File bugs and requested work straight away, saying whether a bug was reproduced. Try an improvement idea first, in the same session, and file it only if the gain is real, with what the trial showed and the result to reach, as numbers where possible. If the trial needs its own session, file one question with the result that would drop it. It ends in a pull request, a ready issue or a dropped idea, never findings alone.
-- Use `commentCreate`, `issueRelationCreate` (check direction) and `attachmentLinkURL` (check existing PR links).
+- Relate issues with `issueRelationCreate` (check direction).
 
 ## Setup and administration
 

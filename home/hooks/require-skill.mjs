@@ -1,7 +1,7 @@
 // A PreToolUse hook for Claude Code, Codex (run with --codex) and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
 // AI attribution, green checks before merge or push to main, no edits to installed copies, and no skills searched for on
-// or installed from the public marketplace), and refuses a long foreground sleep in Claude Code, which the rule against
-// polling did not stop.
+// or installed from the public marketplace), and refuses two ways a command hangs: a long foreground sleep in Claude Code,
+// which the rule against polling did not stop, and a `cat > file` that waits for typing.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -255,6 +255,11 @@ if (isShell) {
   if (!antigravity && !codex && args.run_in_background !== true && longestSleep(plain) >= 10)
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
+    );
+  const typed = withoutHeredocs(plain).replace(/\d?>&\d/g, "");
+  if (tool === "Bash" && /(?:^|[;&({\n]|\|\|)[ \t]*cat(?:[ \t]+\d?>{1,2}[ \t]*[^\s;&|<>()]+)+[ \t]*(?=$|[;&|)\n])/.test(typed))
+    refuse(
+      "`cat > file` with no input waits for typing until the command times out, and nothing after it runs. Give it a heredoc (`cat > file <<'E'`), or drop it.",
     );
   const stranger = strangersSkills(command);
   if (stranger)

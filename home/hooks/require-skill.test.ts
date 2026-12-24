@@ -218,6 +218,15 @@ describe("require-skill hook", () => {
     expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 20000" })).toBe(2);
   });
 
+  it("refuses a cat into a file with nothing to read, which hung until the time limit", () => {
+    expect(run("Bash", { command: "cat > \"$TMPDIR/q\" 2>/dev/null; python x.py <<'E'\nprint(1)\nE" })).toBe(2);
+    expect(run("Bash", { command: "cd /d/x && cat > notes.txt" })).toBe(2);
+    expect(run("Bash", { command: "cat > a.gd <<'E'\nfunc f():\n\tpass\nE\nls" })).toBe(0);
+    expect(run("Bash", { command: "cat > a.log 2>&1 <<E\nx\nE" })).toBe(0);
+    expect(run("Bash", { command: "git log | cat > log.txt; cat a b > c; cat > c a b; cat < a > b" })).toBe(0);
+    expect(run("Bash", { command: "cat > run.sh <<'E'\ncat > x\nE" })).toBe(0);
+  });
+
   it("lets short sleeps, background jobs and the word sleep in data through", () => {
     expect(run("Bash", { command: "sleep 2; ls" })).toBe(0);
     expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 500" })).toBe(0);

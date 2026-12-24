@@ -16,8 +16,9 @@ export function agentTemp(): string | undefined {
   return format.stdout?.trim() === "ReFS" ? "D:\\tmp\\agents" : undefined;
 }
 
-// TMPDIR is for Git Bash, whose mktemp ignores the other two.
-export const tempVariables = (folder: string) => ({ TEMP: folder, TMP: folder, TMPDIR: folder });
+// TMPDIR is for Git Bash, whose mktemp ignores the other two. Without PYTHONUTF8, Python on Windows prints in the PC's
+// old code page and crashes on a character it lacks, such as an arrow.
+export const commandVariables = (folder: string) => ({ TEMP: folder, TMP: folder, TMPDIR: folder, PYTHONUTF8: "1" });
 
 /** Whether the commands Codex starts get this temp folder, or undefined when Codex is not installed. */
 export const codexUsesTemp = (folder: string): Promise<boolean | undefined> =>
@@ -26,14 +27,14 @@ export const codexUsesTemp = (folder: string): Promise<boolean | undefined> =>
       config: { shell_environment_policy?: { set?: Record<string, string> | null } | null };
     };
     const set = config.shell_environment_policy?.set;
-    return Object.entries(tempVariables(folder)).every(([name, value]) => set?.[name] === value);
+    return Object.entries(commandVariables(folder)).every(([name, value]) => set?.[name] === value);
   });
 
 /** Codex writes its own config.toml, which keeps every other setting and comment in it. */
 export const setCodexTemp = (folder: string): Promise<unknown> =>
   withCodex((call) =>
     call("config/batchWrite", {
-      edits: [{ keyPath: "shell_environment_policy.set", value: tempVariables(folder), mergeStrategy: "upsert" }],
+      edits: [{ keyPath: "shell_environment_policy.set", value: commandVariables(folder), mergeStrategy: "upsert" }],
       reloadUserConfig: true,
     }),
   );

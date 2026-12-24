@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { isMutation, run } from "./linear-graphql.mjs";
 
 describe("isMutation", () => {
@@ -221,6 +224,88 @@ describe("Linear shortcuts", () => {
   test("a mistyped team is an error, not nothing to archive", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(reply({ teams: { nodes: [] } }));
     expect(await run(["archive", "X"], env)).toMatchObject({ code: 1, stderr: expect.stringContaining("Team X") });
+  });
+
+  describe("edits by name", () => {
+    const named = (id: string, name: string, parent: unknown = null) => ({ id, name, team: null, parent });
+    const model = { id: "g", name: "Model" };
+    const team = { id: "t", key: "T", states: page([named("s1", "Ready"), named("s2", "Needs me")]) };
+    const project = { id: "p", name: "Big Game", projectMilestones: page([named("m", "First win")]) };
+    const labels = [named("old", "Opus 5", model), named("new", "Opus 5.6", model), named("bug", "Bug")];
+    const folder = mkdtempSync(join(tmpdir(), "linear-"));
+    const file = join(folder, "text.md");
+    let sent: Record<string, unknown>[];
+
+    beforeEach(() => {
+      sent = [];
+      writeFileSync(file, "# A title\n\nThe body\n");
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => {
+        const { query, variables } = JSON.parse(String(init?.body));
+        if (isMutation(query)) {
+          sent.push(variables);
+          return reply({ issue: { success: true, issue: { ...issue, url: "https://l/T-1" } } });
+        }
+        if (query.includes("query Current"))
+          return reply({ issue: { id: "u", team, project, labels: page([labels[0], labels[2]]) } });
+        if (query.includes("query Labels")) return reply({ issueLabels: page(labels) });
+        if (query.includes("query Projects")) return reply({ projects: page([named("p", "Big Game")]) });
+        if (query.includes("query Project(")) return reply({ project });
+        return reply({ teams: { nodes: [team] } });
+      });
+    });
+    afterAll(() => rmSync(folder, { recursive: true }));
+
+    test("update looks names up, and a label takes the place of the one its group had", async () => {
+      const args = ["update", "T-1", "--state", "needs-me", "--label", "opus-5.6", "--comment-file", file];
+      expect((await run(args, env)).stdout).toContain("Dry run");
+      expect(sent).toEqual([]);
+      const applied = await run([...args, "--apply"], env);
+      expect(applied.stdout).toContain("https://l/T-1");
+      expect(sent).toEqual([
+        {
+          id: "u",
+          input: { stateId: "s2", addedLabelIds: ["new"], removedLabelIds: ["old"] },
+          body: "# A title\n\nThe body",
+        },
+      ]);
+    });
+
+    test("create takes its title from the file's first line", async () => {
+      const args = ["create", "T", "--body-file", file, "--project", "big-game", "--milestone", "first-win"];
+      const made = await run([...args, "--state", "ready", "--priority", "2", "--label", "bug", "--apply"], env);
+      expect(made.code).toBe(0);
+      expect(sent).toEqual([
+        {
+          input: {
+            stateId: "s1",
+            priority: 2,
+            projectMilestoneId: "m",
+            teamId: "t",
+            title: "A title",
+            description: "The body",
+            projectId: "p",
+            labelIds: ["bug"],
+          },
+        },
+      ]);
+    });
+
+    test("an unknown name lists the real ones and sends nothing", async () => {
+      const result = await run(["update", "T-1", "--state", "doing", "--apply"], env);
+      expect(result).toMatchObject({ code: 1, stderr: expect.stringContaining("Ready, Needs me") });
+      expect(sent).toEqual([]);
+    });
+
+    test("refuses flags that do not belong before authentication", async () => {
+      for (const args of [
+        ["update", "T-1"],
+        ["update", "T-1", "--priority", "9"],
+        ["update", "T-1", "--project", "p"],
+        ["create", "T", "--state", "ready"],
+        ["read", "T-1", "--state", "ready"],
+      ])
+        expect(await run(args, {})).toMatchObject({ code: 2 });
+    });
   });
 
   test("rejects mixed raw operations and invalid read commands before authentication", async () => {

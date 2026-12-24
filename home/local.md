@@ -6,5 +6,6 @@
 - Stop your GPU jobs, including games and game tests, when he wants to game.
 - Build dev tooling for Windows only; CI may run on Linux or macOS runners.
 - In PowerShell, pass backticked text in single quotes or a single-quoted here-string, never double quotes.
-- The one secret unlock allowed is `sops exec-env` on a `secrets.sops.yaml` (agent keys: `notes/04-dev/secrets.sops.yaml`).
+- The one secret unlock allowed is `sops exec-env` on a `secrets.sops.yaml`.
+- Agent keys, Linear's included, are in `D:/Claude Projects/notes/04-dev/secrets.sops.yaml`; never search the disk for them.
 - Run any command you hand him in his shell first, and stop idle servers you started.

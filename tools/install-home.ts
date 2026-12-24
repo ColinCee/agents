@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { agentTemp, codexUsesTemp, setCodexTemp, tempVariables } from "./agent-temp.ts";
+import { agentTemp, codexUsesTemp, commandVariables, setCodexTemp } from "./agent-temp.ts";
 import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
 import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
 
@@ -106,7 +106,7 @@ function settingsTarget(plugins: PluginsConfig, temp: string | undefined): [stri
     delete settings.skillOverrides["asd-ste100"];
     if (!Object.keys(settings.skillOverrides).length) delete settings.skillOverrides;
   }
-  if (temp) settings.env = { ...settings.env, ...tempVariables(temp) };
+  if (temp) settings.env = { ...settings.env, ...commandVariables(temp) };
   settings.autoMemoryEnabled = false;
   settings.attribution = { commit: "", pr: "", sessionUrl: false };
   const want = Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);

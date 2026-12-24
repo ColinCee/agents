@@ -12,17 +12,26 @@ Queries run immediately; mutations print a dry-run preview unless --apply is pas
 
   node linear-graphql.mjs queue <project UUID or exact name> [--json]
   node linear-graphql.mjs read <issue key or UUID>... [--states] [--json]
+  node linear-graphql.mjs update <issue key> [--state S] [--label L]... [--remove-label L]... [--priority 0-4]
+                                 [--milestone M] [--body-file F] [--comment-file F] [--apply] [--json]
+  node linear-graphql.mjs create <team key> --body-file F [--project P] [the same flags but --comment-file and --remove-label]
   node linear-graphql.mjs archive <team key>... [--apply] [--json]
   node linear-graphql.mjs (--query <gql> | --file <path>) [--vars <json>] [--apply] [--json]
 
 queue           Open issues by milestone and priority, including active blockers
 read            Up to five issues with descriptions and comments
+update          Edit one issue and comment on it. A label replaces the one it excludes in its group
+create          File an issue. The first line of --body-file is its title
+--state, --label, --milestone, --project
+                By name, any case, with - for spaces, since sops exec-env loses quotes on Windows: --label opus-5.6
+--body-file, --comment-file
+                UTF-8 Markdown, or - for stdin
 archive         Archive every finished issue in these teams, since they count toward a free plan's issue limit
 --states        Include workflow state IDs with read
 --query <gql>   Inline GraphQL query or mutation
 --file <path>   Read the GraphQL document from a UTF-8 file
 --vars <json>   JSON object of GraphQL variables (default: {})
---apply         Execute a GraphQL mutation or archive (omitting it reports a dry run)
+--apply         Execute a mutation, update, create or archive (omitting it reports a dry run)
 --json          Print compact single-line JSON to stdout
 --help          Show this help and exit 0
 
@@ -286,6 +295,169 @@ async function archive(request: Request, teams: string[], apply: boolean) {
   return { data: { applied: apply, issues: names, kept }, text: lines.join("\n") };
 }
 
+interface Edit {
+  state?: string;
+  label?: string[];
+  "remove-label"?: string[];
+  priority?: string;
+  milestone?: string;
+  project?: string;
+  "body-file"?: string;
+  "comment-file"?: string;
+}
+type Named = { id: string; name: string };
+type Label = Named & { team: { key: string } | null; parent: Named | null };
+interface Team {
+  id: string;
+  key: string;
+  states: Page<Named>;
+}
+type Project = Named & { projectMilestones: Page<Named> };
+
+const EDIT_FLAGS = [
+  "state",
+  "label",
+  "remove-label",
+  "priority",
+  "milestone",
+  "project",
+  "body-file",
+  "comment-file",
+] as const;
+
+const plain = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "-");
+
+function pick<T extends Named>(items: T[], name: string, kind: string): T {
+  const found = items.filter((item) => plain(item.name) === plain(name));
+  if (found.length === 1) return found[0] as T;
+  const names = items.map((item) => item.name).join(", ");
+  throw Error(`${found.length ? "Several" : "No"} ${kind} named ${name}. There are: ${names || "none"}.`);
+}
+
+function readText(path: string): string {
+  const text = readFileSync(path === "-" ? 0 : path, "utf8").trim();
+  if (!text) throw Error(`${path === "-" ? "stdin" : path} is empty.`);
+  return text;
+}
+
+const PROJECT = "id name projectMilestones(first: 50) { pageInfo { hasNextPage } nodes { id name } }";
+const TEAM = "id key states(first: 50) { pageInfo { hasNextPage } nodes { id name } }";
+
+/** The fields both edits share, with each name looked up as its ID. */
+async function editInput(request: Request, edit: Edit, team: Team, project: Project | null, current: Label[]) {
+  const input: Record<string, unknown> = {};
+  if (edit.state) input.stateId = pick(complete(team.states, "states"), edit.state, "state").id;
+  if (edit.priority) input.priority = Number(edit.priority);
+  if (edit.milestone) {
+    if (!project) throw Error("A milestone needs a project.");
+    input.projectMilestoneId = pick(complete(project.projectMilestones, "milestones"), edit.milestone, "milestone").id;
+  }
+  const removed = (edit["remove-label"] ?? []).map((name) => pick(current, name, "label on the issue"));
+  let added: Label[] = [];
+  if (edit.label?.length) {
+    // Linear's largest page; the pageInfo check refuses a longer list.
+    const data = (await request(
+      `query Labels($team: String!) {
+        issueLabels(first: 250, filter: { or: [{ team: { null: true } }, { team: { key: { eq: $team } } }] }) {
+          pageInfo { hasNextPage } nodes { id name team { key } parent { id name } }
+        }
+      }`,
+      { team: team.key },
+    )) as { issueLabels: Page<Label> };
+    const all = complete(data.issueLabels, "labels");
+    added = edit.label.map((name) => pick(all, name, "label"));
+    for (const label of added)
+      removed.push(
+        ...current.filter((old) => label.parent && old.parent?.id === label.parent.id && old.id !== label.id),
+      );
+  }
+  return { input, added: added.map((label) => label.id), removed: [...new Set(removed.map((label) => label.id))] };
+}
+
+async function send(
+  request: Request,
+  apply: boolean,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<{ data: unknown; text: string }> {
+  if (!apply)
+    return {
+      data: { applied: false, variables },
+      text: `Dry run, not sent. Add --apply.\n${JSON.stringify(variables, null, 2)}`,
+    };
+  const data = (await request(query, variables)) as Record<
+    string,
+    { success: boolean; issue?: Issue & { url: string } }
+  >;
+  const failed = Object.keys(data).filter((name) => !data[name]?.success);
+  if (failed.length) throw Error(`Linear did not apply: ${failed.join(", ")}.`);
+  const issue = data.issue?.issue;
+  return {
+    data,
+    text: [issue && `${summary(issue)}\n${issue.url}`, data.comment && "Commented."].filter(Boolean).join("\n"),
+  };
+}
+
+async function update(request: Request, key: string, edit: Edit, apply: boolean) {
+  const { issue } = (await request(
+    `query Current($key: String!) { issue(id: $key) {
+      id team { ${TEAM} } project { ${PROJECT} }
+      labels(first: 50) { pageInfo { hasNextPage } nodes { id name team { key } parent { id name } } }
+    } }`,
+    { key },
+  )) as { issue: { id: string; team: Team; project: Project | null; labels: Page<Label> } };
+  const { input, added, removed } = await editInput(
+    request,
+    edit,
+    issue.team,
+    issue.project,
+    complete(issue.labels, "labels"),
+  );
+  if (added.length) input.addedLabelIds = added;
+  if (removed.length) input.removedLabelIds = removed;
+  if (edit["body-file"]) input.description = readText(edit["body-file"]);
+  const body = edit["comment-file"] && readText(edit["comment-file"]);
+  const editing = Object.keys(input).length > 0;
+  const query = `mutation Update($id: String!${editing ? ", $input: IssueUpdateInput!" : ""}${body ? ", $body: String!" : ""}) {
+    ${editing ? `issue: issueUpdate(id: $id, input: $input) { success issue { ${FIELDS} url } }` : ""}
+    ${body ? "comment: commentCreate(input: { issueId: $id, body: $body }) { success }" : ""}
+  }`;
+  return send(request, apply, query, { id: issue.id, ...(editing && { input }), ...(body && { body }) });
+}
+
+async function create(request: Request, key: string, edit: Edit, apply: boolean) {
+  const { teams } = (await request(
+    `query Team($key: String!) { teams(filter: { key: { eq: $key } }) { nodes { ${TEAM} } } }`,
+    { key },
+  )) as { teams: { nodes: Team[] } };
+  const team = teams.nodes[0];
+  if (!team) throw Error(`Team ${key} not found. Use its key, as in TEAM-123.`);
+  let project: Project | null = null;
+  if (edit.project) {
+    const data = (await request(
+      `query Projects($key: String!) {
+        projects(first: 50, filter: { accessibleTeams: { some: { key: { eq: $key } } } }) { pageInfo { hasNextPage } nodes { id name } }
+      }`,
+      { key },
+    )) as { projects: Page<Named> };
+    const { id } = pick(complete(data.projects, "projects"), edit.project, "project");
+    project = (
+      (await request(`query Project($id: String!) { project(id: $id) { ${PROJECT} } }`, { id })) as { project: Project }
+    ).project;
+  }
+  const { input, added } = await editInput(request, edit, team, project, []);
+  const [first = "", ...rest] = readText(edit["body-file"] as string).split(/\r?\n/);
+  Object.assign(input, { teamId: team.id, title: first.replace(/^#+\s*/, ""), description: rest.join("\n").trim() });
+  if (project) input.projectId = project.id;
+  if (added.length) input.labelIds = added;
+  const query = `mutation Create($input: IssueCreateInput!) { issue: issueCreate(input: $input) { success issue { ${FIELDS} url } } }`;
+  return send(request, apply, query, { input });
+}
+
 export interface RunResult {
   code: number;
   stdout: string;
@@ -302,7 +474,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     apply?: boolean;
     json?: boolean;
     help?: boolean;
-  };
+  } & Edit;
   try {
     ({ values, positionals } = parseArgs({
       args: argv,
@@ -313,6 +485,14 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
         query: { type: "string" },
         file: { type: "string" },
         vars: { type: "string" },
+        state: { type: "string" },
+        label: { type: "string", multiple: true },
+        "remove-label": { type: "string", multiple: true },
+        priority: { type: "string" },
+        milestone: { type: "string" },
+        project: { type: "string" },
+        "body-file": { type: "string" },
+        "comment-file": { type: "string" },
         apply: { type: "boolean", default: false },
         json: { type: "boolean", default: false },
         help: { type: "boolean", default: false },
@@ -328,7 +508,29 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
   }
 
   const [command, ...ids] = positionals;
-  if (command !== undefined) {
+  const edits = EDIT_FLAGS.filter((flag) => values[flag] !== undefined);
+  if (command === "update" || command === "create") {
+    const creating = command === "create";
+    const misplaced = edits.filter((flag) => (creating ? /^(remove-label|comment-file)$/ : /^project$/).test(flag));
+    const fault =
+      ids.length !== 1 || !ids[0]?.trim() || values.query || values.file || values.vars || values.states
+        ? `Expected ${command} <${creating ? "team key" : "issue key"}> and its flags only.`
+        : misplaced.length
+          ? `${command} does not take --${misplaced.join(", --")}.`
+          : creating && !values["body-file"]
+            ? "create needs --body-file, whose first line is the title."
+            : !edits.length
+              ? "Nothing to update."
+              : values.priority !== undefined && !/^[0-4]$/.test(values.priority)
+                ? "--priority is 0 (none), 1 (urgent) to 4 (low)."
+                : values["body-file"] === "-" && values["comment-file"] === "-"
+                  ? "Only one file can come from stdin."
+                  : "";
+    if (fault) return { code: 2, stdout: "", stderr: `${fault} Run with --help for usage.\n` };
+  } else if (edits.length) {
+    return { code: 2, stdout: "", stderr: `Only update and create take --${edits.join(", --")}.\n` };
+  }
+  if (command !== undefined && command !== "update" && command !== "create") {
     // Cap batches to keep full descriptions and comment threads within the output budget.
     const valid =
       command === "queue"
@@ -347,14 +549,18 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
         code: 2,
         stdout: "",
         stderr:
-          "Expected queue <project>, read <1-5 issue IDs> [--states] or archive <team key>... [--apply]. All take --json.\n",
+          "Expected queue <project>, read <1-5 issue IDs> [--states], update <issue key>, create <team key> or archive <team key>... [--apply]. All take --json.\n",
       };
     }
-  } else if (values.states || (values.query && values.file) || (!values.query && !values.file)) {
+  } else if (
+    command === undefined &&
+    (values.states || (values.query && values.file) || (!values.query && !values.file))
+  ) {
     return {
       code: 2,
       stdout: "",
-      stderr: "Use queue, read, archive or exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
+      stderr:
+        "Use queue, read, update, create, archive or exactly one of --query <gql> or --file <path>. Run with --help for usage.\n",
     };
   }
 
@@ -420,7 +626,11 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
           ? await queue(request, ids[0] as string)
           : command === "archive"
             ? await archive(request, ids, Boolean(values.apply))
-            : await readIssues(request, ids, Boolean(values.states));
+            : command === "update"
+              ? await update(request, ids[0] as string, values, Boolean(values.apply))
+              : command === "create"
+                ? await create(request, ids[0] as string, values, Boolean(values.apply))
+                : await readIssues(request, ids, Boolean(values.states));
       const text = compact ? JSON.stringify(result.data) : result.text;
       if (Buffer.byteLength(text) > OUTPUT_LIMIT_BYTES)
         throw Error("Result too large. Request fewer issues or paginate with --file.");
