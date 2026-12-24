@@ -23,7 +23,7 @@ create          File an issue. The first line of --body-file is its title
 --state, --label, --milestone, --project
                 By name, any case, with - for spaces, since sops exec-env loses quotes on Windows: --label opus-5.6
 --body-file, --comment-file
-                UTF-8 Markdown, or - for stdin
+                UTF-8 Markdown, or - for stdin. With update, --body-file is the whole new description
 archive         Archive every finished issue in these teams, since they count toward a free plan's issue limit
 --states        Include workflow state IDs with read
 --query <gql>   Inline GraphQL query or mutation
@@ -257,7 +257,7 @@ function pick(items, name, kind) {
     const found = items.filter((item) => plain(item.name) === plain(name));
     if (found.length === 1)
         return found[0];
-    const names = items.map((item) => item.name).join(", ");
+    const names = (found.length ? found : items).map((item) => item.name).join(", ");
     throw Error(`${found.length ? "Several" : "No"} ${kind} named ${name}. There are: ${names || "none"}.`);
 }
 function readText(path) {
@@ -286,11 +286,13 @@ async function editInput(request, edit, team, project, current) {
         // Linear's largest page; the pageInfo check refuses a longer list.
         const data = (await request(`query Labels($team: String!) {
         issueLabels(first: 250, filter: { or: [{ team: { null: true } }, { team: { key: { eq: $team } } }] }) {
-          pageInfo { hasNextPage } nodes { id name team { key } parent { id name } }
+          pageInfo { hasNextPage } nodes { id name isGroup team { key } parent { id name } }
         }
       }`, { team: team.key }));
-        const all = complete(data.issueLabels, "labels");
-        added = edit.label.map((name) => pick(all, name, "label"));
+        const all = complete(data.issueLabels, "labels").filter((label) => !label.isGroup);
+        // A team's own label wins over the workspace's of the same name.
+        const own = all.filter((label) => label.team);
+        added = edit.label.map((name) => pick(own.some((l) => plain(l.name) === plain(name)) ? own : all, name, "label"));
         for (const label of added)
             removed.push(...current.filter((old) => label.parent && old.parent?.id === label.parent.id && old.id !== label.id));
     }
@@ -307,10 +309,15 @@ async function send(request, apply, query, variables) {
     if (failed.length)
         throw Error(`Linear did not apply: ${failed.join(", ")}.`);
     const issue = data.issue?.issue;
-    return {
-        data,
-        text: [issue && `${summary(issue)}\n${issue.url}`, data.comment && "Commented."].filter(Boolean).join("\n"),
-    };
+    let line = "";
+    try {
+        line = issue ? `${summary(issue)}\n${issue.url}` : "";
+    }
+    catch {
+        // Too many labels or relations to summarise is no failure: the write is done, and a retry would repeat it.
+        line = `${issue?.identifier} ${issue?.url}`;
+    }
+    return { data, text: [line, data.comment && "Commented."].filter(Boolean).join("\n") };
 }
 async function update(request, key, edit, apply) {
     const { issue } = (await request(`query Current($key: String!) { issue(id: $key) {
@@ -400,8 +407,8 @@ export async function run(argv, env = process.env) {
                 ? `${command} does not take --${misplaced.join(", --")}.`
                 : creating && !values["body-file"]
                     ? "create needs --body-file, whose first line is the title."
-                    : !edits.length
-                        ? "Nothing to update."
+                    : !edits.length || edits.some((flag) => [values[flag]].flat().some((value) => !value?.trim()))
+                        ? `${command} needs a value for each flag, and at least one flag.`
                         : values.priority !== undefined && !/^[0-4]$/.test(values.priority)
                             ? "--priority is 0 (none), 1 (urgent) to 4 (low)."
                             : values["body-file"] === "-" && values["comment-file"] === "-"

@@ -290,6 +290,27 @@ describe("Linear shortcuts", () => {
       ]);
     });
 
+    test("a finished write is never reported as failed", async () => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) =>
+        String(init?.body).includes("mutation")
+          ? reply({ issue: { success: true, issue: { ...issue, url: "https://l/T-1", labels: page([], "more") } } })
+          : reply({ issue: { id: "u", team, project, labels: page([]) } }),
+      );
+      const result = await run(["update", "T-1", "--state", "ready", "--apply"], env);
+      expect(result).toMatchObject({ code: 0, stdout: "T-1 https://l/T-1\n" });
+    });
+
+    test("a team's own label wins over the workspace's, and a group is no label", async () => {
+      labels.push({ ...named("ours", "Bug"), team: { key: "T" } as never }, {
+        ...named("g", "Model"),
+        isGroup: true,
+      } as never);
+      await run(["update", "T-1", "--label", "bug", "--apply"], env);
+      expect(sent).toMatchObject([{ input: { addedLabelIds: ["ours"] } }]);
+      expect(await run(["update", "T-1", "--label", "model", "--apply"], env)).toMatchObject({ code: 1 });
+      labels.splice(3);
+    });
+
     test("an unknown name lists the real ones and sends nothing", async () => {
       const result = await run(["update", "T-1", "--state", "doing", "--apply"], env);
       expect(result).toMatchObject({ code: 1, stderr: expect.stringContaining("Ready, Needs me") });
@@ -299,6 +320,7 @@ describe("Linear shortcuts", () => {
     test("refuses flags that do not belong before authentication", async () => {
       for (const args of [
         ["update", "T-1"],
+        ["update", "T-1", "--state", ""],
         ["update", "T-1", "--priority", "9"],
         ["update", "T-1", "--project", "p"],
         ["create", "T", "--state", "ready"],

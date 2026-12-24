@@ -13,7 +13,7 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TE
 
 - `queue PROJECT` lists open issues by milestone and priority with labels, assignees and open blockers. Use the project UUID or a unique exact name. Verify the returned ID since teams can share projects.
 - `read TEAM-123 TEAM-124` gets up to five issues with descriptions and comments in one call. Add `--states` for workflow IDs. Use `--json` for issue URLs or machine input.
-- `update TEAM-123 --state working --label opus-5.6 --comment-file note.md` changes an issue and comments on it in one call. It looks every name up, and a label replaces the one its group had. `--help` lists the other flags.
+- `update TEAM-123 --state working --label opus-5.6 --comment-file note.md` changes an issue and comments on it in one call. `--body-file` there replaces the whole description. It looks every name up, and a label replaces the one its group had. `--help` lists the other flags.
 - `create TEAM --project big-game --milestone first-win --priority 2 --state ready --body-file issue.md` files one, titled by the file's first line.
 - Write names with `-` for spaces: `sops exec-env` loses the quotes inside its command on Windows. `-` as a file reads stdin, so a heredoc after the command needs no temporary file.
 - `archive TEAM` lists that team's finished issues, and `--apply` archives them, except one with open sub-issues, which Linear would archive too. On the free plan every unarchived issue counts toward the limit, finished or not, and at the limit none can be created. `read` still finds an archived issue. Lists need `includeArchived: true`, and reopening one needs `issueUnarchive`.

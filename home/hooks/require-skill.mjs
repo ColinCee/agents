@@ -248,6 +248,21 @@ function longestSleep(command) {
   return most;
 }
 
+// Whether a command writes a file from a `cat` that has no input, which then waits for typing. Inside quotes, brackets,
+// a loop or a pipe the input may come from outside it, so only a plain one counts.
+function catWaits(command) {
+  const text = withoutHeredocs(command)
+    .replace(/"[^"]*"|'[^']*'/g, "_")
+    .replace(/\d?>&\d/g, "");
+  for (const m of text.matchAll(/(?<=^|[;&|\n])[ \t]*cat(?:[ \t]+\d?>{1,2}[ \t]*[^\s;&|<>(){}]+)+[ \t]*(?=$|[;&|\n])/g)) {
+    const before = text.slice(0, m.index);
+    const count = (mark) => before.split(mark).length;
+    const nested = count("(") > count(")") || count("{") > count("}") || inLoop(before);
+    if (!nested && !/(^|[^|])\|\s*$/.test(before)) return true;
+  }
+  return false;
+}
+
 const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_command";
 
 if (isShell) {
@@ -256,8 +271,7 @@ if (isShell) {
     refuse(
       "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
     );
-  const typed = withoutHeredocs(plain).replace(/\d?>&\d/g, "");
-  if (tool === "Bash" && /(?:^|[;&({\n]|\|\|)[ \t]*cat(?:[ \t]+\d?>{1,2}[ \t]*[^\s;&|<>()]+)+[ \t]*(?=$|[;&|)\n])/.test(typed))
+  if (tool === "Bash" && catWaits(command))
     refuse(
       "`cat > file` with no input waits for typing until the command times out, and nothing after it runs. Give it a heredoc (`cat > file <<'E'`), or drop it.",
     );

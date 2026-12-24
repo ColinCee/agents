@@ -224,6 +224,17 @@ describe("require-skill hook", () => {
     expect(run("Bash", { command: "cat > a.gd <<'E'\nfunc f():\n\tpass\nE\nls" })).toBe(0);
     expect(run("Bash", { command: "cat > a.log 2>&1 <<E\nx\nE" })).toBe(0);
     expect(run("Bash", { command: "git log | cat > log.txt; cat a b > c; cat > c a b; cat < a > b" })).toBe(0);
+    for (const command of [
+      "cat notes.md | docker exec -i app sh -c 'cat > /data/x'",
+      "git log |\n  cat > log.txt",
+      "git log | (cat > f)",
+      "git log | { cat > f; }",
+      "{ cat > a; } <<'E'\nx\nE",
+      'save() { cat > "$1"; }; git log | save x',
+      "for f in a; do cat > $f; done < in",
+    ])
+      expect(run("Bash", { command }), command).toBe(0);
+    expect(run("Bash", { command: "ls || cat > f" })).toBe(2);
     expect(run("Bash", { command: "cat > run.sh <<'E'\ncat > x\nE" })).toBe(0);
   });
 
