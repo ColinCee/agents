@@ -11,6 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,7 @@ import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
 import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
 
 const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md (Claude Code only), antigravity.md
-(Antigravity only), plugins.json, hooks, skills and choose-subagent-model.ts, and have Codex trust the hook, which it
+(Antigravity only), plugins.json, hooks, skills and choose-subagent-model.mjs, and have Codex trust the hook, which it
 skips otherwise. Three skills are fetched from the homelab repository. Where D: is a Dev Drive, Claude Code and the commands Codex starts also get a
 temp folder on it (not with --cloud). Reports only unless --apply.
 
@@ -297,7 +298,11 @@ async function main(): Promise<number> {
     [join(homedir(), ".codex", "AGENTS.md"), baseText],
     [join(homedir(), ".gemini", "AGENTS.md"), geminiText],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
-    [join(homedir(), ".agents", "choose-subagent-model.ts"), readFileSync(CHOOSE_MODEL)],
+    // Without types, as agents start it with the machine's default Node, which may be too old to run TypeScript.
+    [
+      join(homedir(), ".agents", "choose-subagent-model.mjs"),
+      Buffer.from(stripTypeScriptTypes(readFileSync(CHOOSE_MODEL, "utf8"))),
+    ],
   ];
   const t3CodexDir = join(homedir(), "AppData", "Local", "T3CodexArchive");
   const t3CodexScript = join(t3CodexDir, "t3-codex-cleanup.ts");

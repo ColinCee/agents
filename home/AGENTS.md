@@ -31,7 +31,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Type and test logic; new tooling uses uv, ruff, ty or TypeScript, pnpm, Biome, Vitest; shell scripts call one program.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Outside your own worktree, commit only named paths (`git commit -- <paths>`); ship by pull request after checks pass.
-- Before starting a subagent, run `node "$HOME/.agents/choose-subagent-model.ts" search`, `review` or `build` and use the first model it lists.
+- Before starting a subagent, run `node "$HOME/.agents/choose-subagent-model.mjs" search`, `review` or `build` and use the first model it lists.
 - When comparing options, interleave repeated runs against one baseline and report the spread.
 - When a rule or setup file is wrong on `origin/main`, tell him; fix it now only if small.
 

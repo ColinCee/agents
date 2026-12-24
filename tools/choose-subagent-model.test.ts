@@ -79,7 +79,7 @@ test("the installed copy reads T3 Code's files, and works where there are none",
   const home = newFolder();
   expect(runInstall(home, ["--apply"]).status).toBe(0);
   const run = (...args: string[]) =>
-    spawnSync(process.execPath, [join(home, ".agents", "choose-subagent-model.ts"), ...args], {
+    spawnSync(process.execPath, [join(home, ".agents", "choose-subagent-model.mjs"), ...args], {
       encoding: "utf8",
       env: { ...process.env, HOME: home, USERPROFILE: home },
       windowsHide: true,

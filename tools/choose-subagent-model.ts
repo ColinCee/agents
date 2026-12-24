@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 
 const HELP = `List the models good enough for a subagent's job, the subscription with the most allowance left first.
 
-  node choose-subagent-model.ts search|review|build [--json]
+  node ~/.agents/choose-subagent-model.mjs search|review|build [--json]
 
 search  finding things in code
 review  reviewing a change
