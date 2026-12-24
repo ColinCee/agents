@@ -43,6 +43,19 @@ test("leaves out a subscription that is used up or turned off", () => {
   ]);
 });
 
+test("leaves out a subscription that was used up when last read, however old or partly unreadable the reading", () => {
+  const old = snapshot(["gpt-6.2-sol"], [window("primary", 100)], "2026-12-24T12:00:00Z");
+  const partly = snapshot(["claude-sonnet-5-6"], [{ id: "five_hour" }, window("seven_day", 100)]);
+  const sonnet = snapshot(["claude-sonnet-5-6"], [window("five_hour", 0), window("seven_day_sonnet", 100)]);
+  expect(order("review", { claudeAgent: partly, codex: old }, NOW)).toEqual([]);
+  expect(order("review", { claudeAgent: sonnet }, NOW)).toEqual([]);
+});
+
+test("leaves out a subscription that is signed out or failing", () => {
+  const signedOut = { ...claude(0, 0), auth: { status: "unauthenticated" } };
+  expect(order("review", { claudeAgent: signedOut, codex: { ...codex(0), status: "error" } }, NOW)).toEqual([]);
+});
+
 test("counts a window whose reset has passed as unused", () => {
   const all = { claudeAgent: claude(3, 14), codex: codex(100, "2026-12-24T16:49:00Z") };
   expect(order("review", all, NOW)).toEqual(["gpt-6.2-sol 100", "claude-sonnet-5-6 86"]);
@@ -73,6 +86,8 @@ test("the installed copy reads T3 Code's files, and works where there are none",
     });
   expect(run("review")).toMatchObject({ status: 0, stdout: expect.stringContaining("your own subscription") });
   expect(run("cook").status).toBe(2);
+  write(join(home, ".t3", "caches", "codex.json"), "{}");
+  expect(run("review")).toMatchObject({ status: 0, stdout: expect.stringContaining("your own subscription") });
   const fresh = codex(40, new Date(Date.now() + 60_000).toISOString());
   fresh.usageLimits.checkedAt = new Date().toISOString();
   write(join(home, ".t3", "caches", "codex.json"), JSON.stringify(fresh));
