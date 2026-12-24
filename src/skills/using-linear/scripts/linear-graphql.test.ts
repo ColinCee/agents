@@ -127,9 +127,13 @@ describe("Linear shortcuts", () => {
           },
         }),
       );
-    const result = await run(["queue", "Test"], env);
+    const result = await run(["queue", "big-test"], env);
     expect(result.code).toBe(0);
-    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).variables).toEqual({ project: "Test", after: "next" });
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).variables).toEqual({
+      project: "big-test",
+      spaced: "big test",
+      after: "next",
+    });
     expect(result.stdout.match(/T-\d/g)).toEqual(["T-3", "T-2", "T-4", "T-1"]);
     expect(result.stdout).toContain("P1 | Need=Review | blocked by T-4");
   });
