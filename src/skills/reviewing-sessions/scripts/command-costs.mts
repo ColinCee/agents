@@ -36,6 +36,7 @@ const ROWS = 10; // a reviewer can look into a few causes a day, so a longer lis
 const REAL_SESSION_CALLS = 5; // fewer is a gated or abandoned session, which is no evidence of how agents work
 const LONG_WAIT_S = 110; // Claude Code stops a command at 120 s by default, so this is a wait that hit or neared it
 const PICTURE_CHARS = 6000; // a screenshot costs about 1,700 tokens, as much as this much text
+const TOGETHER_MS = 10_000; // calls sent together report back within moments of the slowest one
 const DAY_MS = 86_400_000;
 const CHUNK_BYTES = 1 << 20; // a session file can be larger than the longest string Node can hold
 
@@ -208,19 +209,30 @@ interface Cost {
   chars: number;
 }
 
-/** Calls sent together, as one: only the time until the last came back is known, so it is counted once. */
+/**
+ * Calls sent together, as one: only the time until the last came back is known, so it is counted once. When a
+ * subagent was among the last back, the wait is its own.
+ */
 function batches(calls: Call[]): Cost[] {
   const groups = new Map<string, Call[]>();
   for (const call of calls) groups.set(call.batch, [...(groups.get(call.batch) ?? []), call]);
   return [...groups.values()].map((group) => {
     const first = group.reduce((a, b) => (a.from <= b.from ? a : b));
     const ran = group.flatMap((call) => (isShell(call) ? programs(call.command) : [call.tool]));
-    const slow = ran.filter((name) => !INSTANT.test(name) && !QUICK_TOOLS.test(name));
+    const last = Math.max(...group.map((call) => call.to));
+    const waited = group.some(
+      (call) =>
+        call.tool === "Agent" &&
+        !call.failed &&
+        last - call.to < TOGETHER_MS &&
+        !/^Async agent launched/.test(call.output),
+    );
+    const slow = waited ? ["Agent"] : ran.filter((name) => !INSTANT.test(name) && !QUICK_TOOLS.test(name));
     return {
       session: first.session,
       at: first.at,
       names: [...new Set(slow.length ? slow : ran)],
-      seconds: (Math.max(...group.map((call) => call.to)) - first.from) / 1000,
+      seconds: (last - first.from) / 1000,
       chars: 0,
     };
   });
