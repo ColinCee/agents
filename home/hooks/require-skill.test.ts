@@ -218,6 +218,26 @@ describe("require-skill hook", () => {
     expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 20000" })).toBe(2);
   });
 
+  it("refuses a cat into a file with nothing to read, which hung until the time limit", () => {
+    expect(run("Bash", { command: "cat > \"$TMPDIR/q\" 2>/dev/null; python x.py <<'E'\nprint(1)\nE" })).toBe(2);
+    expect(run("Bash", { command: "cd /d/x && cat > notes.txt" })).toBe(2);
+    expect(run("Bash", { command: "cat > a.gd <<'E'\nfunc f():\n\tpass\nE\nls" })).toBe(0);
+    expect(run("Bash", { command: "cat > a.log 2>&1 <<E\nx\nE" })).toBe(0);
+    expect(run("Bash", { command: "git log | cat > log.txt; cat a b > c; cat > c a b; cat < a > b" })).toBe(0);
+    for (const command of [
+      "cat notes.md | docker exec -i app sh -c 'cat > /data/x'",
+      "git log |\n  cat > log.txt",
+      "git log | (cat > f)",
+      "git log | { cat > f; }",
+      "{ cat > a; } <<'E'\nx\nE",
+      'save() { cat > "$1"; }; git log | save x',
+      "for f in a; do cat > $f; done < in",
+    ])
+      expect(run("Bash", { command }), command).toBe(0);
+    expect(run("Bash", { command: "ls || cat > f" })).toBe(2);
+    expect(run("Bash", { command: "cat > run.sh <<'E'\ncat > x\nE" })).toBe(0);
+  });
+
   it("lets short sleeps, background jobs and the word sleep in data through", () => {
     expect(run("Bash", { command: "sleep 2; ls" })).toBe(0);
     expect(run("PowerShell", { command: "Start-Sleep -Milliseconds 500" })).toBe(0);
