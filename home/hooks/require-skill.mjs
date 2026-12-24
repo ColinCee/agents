@@ -272,7 +272,7 @@ function inOwnWorktree() {
   if (/\s-C/.test(rest)) return false;
   let to = lead?.[1].replace(/^["']|["']$/g, "") ?? ".";
   // Bash drops an unquoted backslash, and only a shell knows a variable, so these may not lead where they seem to.
-  if (/^-|[$`~*?[{]/.test(to) || (tool !== "PowerShell" && to === lead?.[1] && to.includes("\\"))) return false;
+  if (/^[-~]|[$`*?[{]/.test(to) || (tool !== "PowerShell" && to === lead?.[1] && to.includes("\\"))) return false;
   if (process.platform === "win32") to = to.replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:");
   const cwd = resolve(args.Cwd || input.cwd || input.workspacePaths?.[0] || ".", to);
   const asked = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
