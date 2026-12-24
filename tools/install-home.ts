@@ -20,8 +20,8 @@ import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
 import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
 
 const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md (Claude Code only), antigravity.md
-(Antigravity only), plugins.json, hooks and skills, and have Codex trust the hook, which it skips otherwise. Three skills
-are fetched from the homelab repository. Where D: is a Dev Drive, Claude Code and the commands Codex starts also get a
+(Antigravity only), plugins.json, hooks, skills and choose-subagent-model.ts, and have Codex trust the hook, which it
+skips otherwise. Three skills are fetched from the homelab repository. Where D: is a Dev Drive, Claude Code and the commands Codex starts also get a
 temp folder on it (not with --cloud). Reports only unless --apply.
 
   pnpm install-home                        # what would change
@@ -44,6 +44,7 @@ const HOOK = join(HOME, "hooks", "require-skill.mjs");
 // Temporary Windows workaround until T3 archives Codex sessions natively:
 // https://github.com/pingdotgg/t3code/discussions/62290
 const T3_CODEX_CLEANUP = join(REPO, "tools", "t3-codex-cleanup.ts");
+const CHOOSE_MODEL = join(REPO, "tools", "choose-subagent-model.ts");
 const T3_CODEX_TASK = "Archive settled T3 Astra sessions";
 const T3_CODEX_TASK_DESCRIPTION =
   "Temporary workaround until T3 handles Codex session cleanup natively: https://github.com/pingdotgg/t3code/discussions/62290";
@@ -296,6 +297,7 @@ async function main(): Promise<number> {
     [join(homedir(), ".codex", "AGENTS.md"), baseText],
     [join(homedir(), ".gemini", "AGENTS.md"), geminiText],
     [join(homedir(), ".claude", "hooks", "require-skill.mjs"), readFileSync(HOOK)],
+    [join(homedir(), ".agents", "choose-subagent-model.ts"), readFileSync(CHOOSE_MODEL)],
   ];
   const t3CodexDir = join(homedir(), "AppData", "Local", "T3CodexArchive");
   const t3CodexScript = join(t3CodexDir, "t3-codex-cleanup.ts");
