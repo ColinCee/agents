@@ -263,6 +263,24 @@ function catWaits(command) {
   return false;
 }
 
+// Whether the command surely runs in a linked worktree, which one session has to itself. It may start with one `cd` to a
+// plain path. Any other word that could reach another folder, even in quoted text, and the commit must name its paths.
+function inOwnWorktree() {
+  const lead = command.match(/^\s*(?:cd|Set-Location)\s+("[^"\n]+"|'[^'\n]+'|[^\s;&|"']+)[ \t]*(?:&&|;|\n)/);
+  const rest = command.slice(lead?.[0].length ?? 0);
+  if (/\b(cd|chdir|pushd|popd|sl|(Set|Push|Pop)-Location)\b|--git-dir|--work-tree|\bGIT_|core\.worktree/i.test(rest)) return false;
+  if (/\s-C/.test(rest)) return false;
+  let to = lead?.[1].replace(/^["']|["']$/g, "") ?? ".";
+  // Bash drops an unquoted backslash, and only a shell knows a variable, so these may not lead where they seem to.
+  if (/^[-~]|[$`*?[{]/.test(to) || (tool !== "PowerShell" && to === lead?.[1] && to.includes("\\"))) return false;
+  if (process.platform === "win32") to = to.replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:");
+  const cwd = resolve(args.Cwd || input.cwd || input.workspacePaths?.[0] || ".", to);
+  const asked = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
+  const done = spawnSync("git", asked, { cwd, encoding: "utf8" });
+  const [own, shared] = (done.stdout ?? "").trim().split("\n");
+  return done.status === 0 && own !== shared;
+}
+
 const isShell = tool === "Bash" || tool === "PowerShell" || tool === "run_command";
 
 if (isShell) {
@@ -281,9 +299,9 @@ if (isShell) {
       `No skills from strangers (${stranger}): the skills.sh marketplace has listed thousands of malicious ones, ranked first and marked safe. Do the task without one, or write one in the agents repo. If the user wants this one, read every file of it at its source, tell them what it runs, and let them install it from their own terminal.`,
     );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
-  if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))))
+  if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))) && !inOwnWorktree())
     refuse(
-      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. A shared checkout holds other sessions' staged work.",
+      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work; a worktree of your own needs no paths.",
     );
   const ships = (text) => commit.test(text) || at("gh", "pr\\s+(create|edit)\\b").test(text);
   if (ships(bare) || ships(plain)) {

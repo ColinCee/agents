@@ -1,11 +1,11 @@
 ---
 name: reviewing-sessions
-description: Reviews past Claude Code sessions on demand to find what the user corrected and which rules were broken, then puts each lesson in its one home. Use when asked to review recent sessions or what the user keeps correcting.
+description: Reviews past agent sessions for what the user corrected, rules broken, or commands that waste time and tokens, and fixes each cause in its one home. Use when asked to review recent sessions, repeated corrections or agent efficiency.
 license: MIT
-compatibility: Requires uv and git.
+compatibility: Requires Node 22 or later, and uv for the DuckDB queries.
 ---
 
-Use this on demand to spot recurring friction in past sessions and put each lesson in its one home.
+Spot recurring friction in past sessions and put each lesson in its one home. For wasted time or tokens, go to [Reviewing what commands cost](#reviewing-what-commands-cost) instead.
 
 1. **List the day's sessions** with DuckDB (below): every session with a message from the user that day, with project and message count. Default: yesterday, in UTC.
 2. **Read in parallel.** Give each long session, and the short ones together, to cheaper-model subagents with `references/corrections.md` or `references/broken-rules.md`. Pass on no token, key or password.
@@ -16,6 +16,14 @@ Use this on demand to spot recurring friction in past sessions and put each less
    - Seen in one project → that project's `AGENTS.md`.
    - A skill done wrong, or seen in several projects for one kind of work → the step of that skill it belongs to.
    - The same multi-step job asked repeatedly → a skill candidate.
+
+## Reviewing what commands cost
+
+1. Run `node scripts/command-costs.mjs --project <name> --min-sessions 30`. It ranks what commands cost since the last review and shows last time's rate beside each. If it says there is nothing to review, stop.
+2. Check what the last review went after: did each rate fall? Undo or rework a fix that did nothing.
+3. Take up to three costs with a removable cause, such as a refusal, a search for a known place, a repeat or a wait. A long build or test that did its job is not waste. Time of calls sent together is shared, so read the example sessions to learn what was slow and why, and check that current rules and code do not already fix it.
+4. Fix the cause: make the command do the right thing first, then sharpen or delete a rule, and add a rule last. File what is too big for this session. Never drop or weaken a check to save time.
+5. Run it again with the `--apply` line its report ends on, even when nothing was worth fixing.
 
 ## Reading the sessions
 
