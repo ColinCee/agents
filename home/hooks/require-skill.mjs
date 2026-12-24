@@ -31,6 +31,7 @@ try {
 const installed = [
   ...fromRepo,
   ".claude/hooks/require-skill.mjs",
+  ".agents/choose-subagent-model.mjs",
   ".claude/agents.md",
   ".claude/claude.md",
   ".codex/agents.md",
