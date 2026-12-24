@@ -28,6 +28,15 @@ function loading(...skills: string[]): string {
   );
   return path;
 }
+// An ordinary checkout with one commit, where commands run unless they say otherwise: this repository may itself be in a
+// linked worktree, where the hook asks less of a commit.
+const main = join(dir, "main-checkout");
+const git = (...args: string[]) => {
+  const done = spawnSync("git", args, { encoding: "utf8" });
+  if (done.status !== 0) throw Error(done.stderr);
+};
+git("init", "-q", "-b", "work", main);
+git("-C", main, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "--allow-empty", "-m", "x");
 const ALL = ["shipping-prs", "comparing-options", "updating-docs", "writing-comments", "recording-learnings"];
 const loaded = loading(...ALL);
 
@@ -68,7 +77,7 @@ function hook(tool_name: string, tool_input: object, transcript = empty, env: ob
     tool_name,
     tool_input,
     transcript_path: transcript,
-    cwd: resolve(__dirname, "..", ".."),
+    cwd: main,
   });
   return spawnSync("node", [HOOK], {
     input,
@@ -97,6 +106,36 @@ describe("require-skill hook", () => {
   it("refuses a commit that names no paths, as agents ran it in a shared checkout", () => {
     expect(run("Bash", { command: 'git add docs/a.md && git commit -m "Fix the doc"' })).toBe(2);
     expect(run("PowerShell", { command: 'git -C repo commit -qm "x"' })).toBe(2);
+  });
+
+  it("lets a commit without paths through in a linked worktree, and only there", () => {
+    const own = join(dir, "own worktree");
+    git("-C", main, "worktree", "add", "-q", "--detach", own);
+    for (const command of [
+      `cd "${own}" && git add a.ts && git commit -m "Fix the doc"`,
+      `cd "${own}"\ncat > a.md <<'E'\nIt doesn't\nE\ngit commit -m 'x y'`,
+    ])
+      expect(run("Bash", { command }), command).toBe(0);
+    for (const command of [
+      `cd "${main}" && git commit -m x`,
+      `cd "${own}" && git commit -m x; cd "${main}" && git commit -m x`,
+      'cd "$SOMEWHERE" && git commit -m x',
+      `(cd "${own}" && ls); git commit -m x`,
+      `cd "${own}"; cd - && git commit -m x`,
+      `pushd "${own}"; popd; git commit -m x`,
+      `git -C "${own}" -C "${main}" commit -m x`,
+      `cd "${own}" && git --git-dir="${main}/.git" --work-tree="${main}" commit -m x`,
+      `cd "${own}"; { cd "${main}"; git commit -m x; }`,
+      `cd $MAIN/.. && git commit -m x`,
+      "cd - && git commit -m x",
+      `cd ${own.replaceAll("/", "\\")}; git commit -m x`,
+      `cd "${own}"; CD "${main}"; git commit -m x`,
+      `cd "${own}"\ncat > s.sh <<'E'\ncd "${main}"\ngit commit -m x\nE\nbash s.sh`,
+      "timeout 60 bash <<'E'\ngit commit -m x\nE",
+      "cat <<< E; git commit -m x\nE",
+      `cd "${own}"; if true; then cd "${main}" && git commit -m x; fi`,
+    ])
+      expect(run("Bash", { command }), command).toBe(2);
   });
 
   it("lets a commit with paths through, even after a quoted message holding ; or &&", () => {
@@ -428,7 +467,7 @@ describe("require-skill hook", () => {
         input: JSON.stringify({
           hookEventName: "PreToolUse",
           toolCall: { name, args },
-          cwd: resolve(__dirname, "..", ".."),
+          cwd: main,
         }),
         encoding: "utf8",
         env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, REQUIRE_SKILL_GH: fakeGh },

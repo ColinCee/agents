@@ -30,7 +30,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
 - Type and test logic; new tooling uses uv, ruff, ty or TypeScript, pnpm, Biome, Vitest; shell scripts call one program.
 - Name things for what they do, in Colin's words, with no catch-all folders.
-- Commit only the paths you changed (`git commit -- <paths>`) and ship by pull request after checks pass.
+- Outside your own worktree, commit only named paths (`git commit -- <paths>`); ship by pull request after checks pass.
 - In Claude or Codex, run code-search subagents on medium Sonnet or Sol, building and reviewing ones on the main model.
 - When comparing options, interleave repeated runs against one baseline and report the spread.
 - When a rule or setup file is wrong on `origin/main`, tell him; fix it now only if small.
