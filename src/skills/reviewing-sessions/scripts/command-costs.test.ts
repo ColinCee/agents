@@ -51,6 +51,7 @@ test("names what a command runs, not its data", () => {
   expect(programs("timeout 300 gh pr checks 5 --watch; wait")).toEqual(["gh pr checks"]);
   expect(programs("git -C repo log --oneline; gh pr view 5")).toEqual(["git repo", "gh pr view"]);
   expect(programs("until grep -q x log; do sleep 5; done")).toEqual(["grep", "sleep"]);
+  expect(programs("for i in $(seq 1 10); do if [ $i -ge 5 ]; then break; fi; sleep 5; done")).toEqual(["sleep"]);
 });
 
 test("ranks by time, blames the slow program and not its filter, and counts a subagent with its session", () => {
@@ -93,6 +94,17 @@ test.each([
   const agent = call("", seconds, { ...fake, batch: "m1", name: "Agent" });
   session("-game/one.jsonl", [...agent, ...call("make all", 900, { batch: "m1" }), ...five()]);
   expect(rows("Waits near")).toMatchObject([{ seconds: 450 }, { seconds: 450 }]);
+});
+
+test("a hook-refused command is not blamed for a slow call sent beside it", () => {
+  const batch = "m1";
+  const refused = call("git commit -m x", 200, {
+    batch,
+    failed: true,
+    content: 'PreToolUse:Bash hook error: [node "h"]: Commit only the paths you changed',
+  });
+  session("-game/one.jsonl", [...refused, ...call("make all", 200, { batch }), ...five()]);
+  expect(rows("Waits near")).toMatchObject([{ name: "make", seconds: 200 }]);
 });
 
 test("a call copied into a continued session counts once, and refusals group by reason", () => {

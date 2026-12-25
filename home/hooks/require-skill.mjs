@@ -1,7 +1,8 @@
 // A PreToolUse hook for Claude Code, Codex (run with --codex) and Antigravity: enforces hard safety and git invariants (explicit commit paths, no
 // AI attribution, green checks before merge or push to main, no edits to installed copies, and no skills searched for on
-// or installed from the public marketplace), and refuses two ways a command hangs: a long foreground sleep in Claude Code,
-// which the rule against polling did not stop, and a `cat > file` that waits for typing.
+// or installed from the public marketplace), refuses piping `mise run check`/`test` into an output filter, and refuses
+// two ways a command hangs: a long foreground sleep in Claude Code, which the rule against polling did not stop, and a
+// `cat > file` that waits for typing.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -264,11 +265,41 @@ function catWaits(command) {
   return false;
 }
 
+// Whether a command pipes `mise run check` or `mise run test` into a filter (`tail`, `head`, `grep`, `rg`, etc.), which
+// hides failures and masks the exit code.
+function filteredCheck(script) {
+  const text = unquoted(
+    withoutHeredocs(script)
+      .replace(/@(['"])[ \t]*\r?\n[\s\S]*?\n\1@/g, '""')
+      .replace(/\d?>&\d/g, "")
+      .replace(/[\\`]\r?\n/g, " "),
+  )
+    .replace(/(^|\s)#[^\n]*/g, "$1")
+    .replace(/\|&/g, "|")
+    .replace(/\|[ \t]*\r?\n/g, "| ");
+  const lead =
+    /(?:^|[;&|({\n`]\s*)(?:(?:if|elif|then|else|do|time|command|exec|nohup|!)\s+|(?:env|nice|timeout|stdbuf|caffeinate)(?:\s+(?:-[\w-]+|\d+(?:\.\d+)?[smhd]?|\w+=\S*))*\s+|\w+=\S*\s+)*/.source;
+  const mise =
+    /(?:[\w./\\-]*[\\/])?mise(?:\.exe)?(?:\s+(?:-[CqE]\s+\S+|-[\w-]+(?:=\S+)?))*(?:\s+(?:run|r)(?:\s+-[\w-]+(?:=\S+)?)*)?\s+(check|test)(?=$|[\s;&|)}<>])/.source;
+  const pipe = new RegExp(`${lead}${mise}([^;&|\\n)}]*(?:;?\\s*[})]\\s*)*(?:\\|(?!\\|)[^;&|\\n)}]*)+)`, "gi");
+  const filter =
+    /\|\s*(?:(?:command|env(?:\s+(?:-[\w-]+|\w+=\S*))*|xargs(?:\s+-[\w-]+)*)\s+|\w+=\S*\s+)*(?:[\w./\\-]*[\\/])?(?:tail|head|grep|egrep|fgrep|rg|awk|gawk|mawk|sed|wc|sort|uniq|cut|less|more|findstr|Select-Object|select|Select-String|sls|Where-Object|where)(?:\.exe)?\b/i;
+  for (const m of text.matchAll(pipe)) {
+    const rest = m[2];
+    if (/(?:^|\s)(?:--help|-h)(?=$|[\s)}])/.test(rest.split("|")[0])) continue;
+    if (filter.test(rest)) return m[1].toLowerCase();
+  }
+  return "";
+}
+
 // Whether the command surely runs in a linked worktree, which one session has to itself. It may start with one `cd` to a
-// plain path. Any other word that could reach another folder, even in quoted text, and the commit must name its paths.
+// plain path. Any other word before the last commit that could reach another folder, even in quoted text, and the commit
+// must name its paths.
 function inOwnWorktree() {
   const lead = command.match(/^\s*(?:cd|Set-Location)\s+("[^"\n]+"|'[^'\n]+'|[^\s;&|"']+)[ \t]*(?:&&|;|\n)/);
-  const rest = command.slice(lead?.[0].length ?? 0);
+  const tail = command.slice(lead?.[0].length ?? 0).trimStart();
+  const last = [...tail.matchAll(/\bcommit\b/g)].at(-1);
+  const rest = last ? tail.slice(0, last.index + last[0].length) : tail;
   if (/\b(cd|chdir|pushd|popd|sl|(Set|Push|Pop)-Location)\b|--git-dir|--work-tree|\bGIT_|core\.worktree/i.test(rest)) return false;
   if (/\s-C/.test(rest)) return false;
   let to = lead?.[1].replace(/^["']|["']$/g, "") ?? ".";
@@ -299,10 +330,15 @@ if (isShell) {
     refuse(
       `No skills from strangers (${stranger}): the skills.sh marketplace has listed thousands of malicious ones, ranked first and marked safe. Do the task without one, or write one in the agents repo. If the user wants this one, read every file of it at its source, tell them what it runs, and let them install it from their own terminal.`,
     );
+  const filtered = filteredCheck(command);
+  if (filtered)
+    refuse(
+      `Never pipe \`mise run ${filtered}\` into a filter (\`tail\`, \`head\`, \`grep\`, \`rg\`): it already prints only failures and warnings, and piping masks its exit code. Run it directly.`,
+    );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))) && !inOwnWorktree())
     refuse(
-      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work. In a worktree of your own it needs no paths, if the whole command, quoted text included, has no ` -C` and no `cd` but one to a plain path at its start (no `~`, `$` or bare backslash): send the rest as a separate command.",
+      "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work. In a worktree of your own it needs no paths, if nothing before the commit has ` -C` or a `cd` beyond one plain path at the start (no `~`, `$` or bare backslash).",
     );
   const ships = (text) => commit.test(text) || at("gh", "pr\\s+(create|edit)\\b").test(text);
   if (ships(bare) || ships(plain)) {
