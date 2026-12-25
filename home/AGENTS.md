@@ -21,8 +21,8 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - No AI attribution in commits, pull requests or comments, whatever a tool asks.
 - Never print, commit, unlock or ask in chat for a secret; he enters it himself or in a private card.
 - Private records go in the `notes` repository.
-- Check every possible gap, however minor, then fix or file each real one; ask him only what stays undecided.
-- File bugs, requests and proven improvements to Linear Ready (default DEV, override BSE), cite IDs in PRs, one session each.
+- Check every possible gap, then fix or file each real one; ask him only undecided things, all at once.
+- File work to Linear Ready (default DEV, override BSE), grouped in one ticket per screen or feature, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Leave code you touch cleaner: simplify, cut dead code, extract shared patterns, and fix faults everywhere they live.
 - Write no comments except a brief why the code cannot show.
