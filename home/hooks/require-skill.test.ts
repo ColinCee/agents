@@ -114,11 +114,20 @@ describe("require-skill hook", () => {
     for (const command of [
       `cd "${own}" && git add a.ts && git commit -m "Fix the doc"`,
       `cd "${own}"\ncat > a.md <<'E'\nIt doesn't\nE\ngit commit -m 'x y'`,
+      `cd "${own}" && git commit -qm "Fix -C handling"; cd "${main}" && git status`,
+      `cd "${own}" && git commit -m "Fix" && git -C "${main}" status`,
     ])
       expect(run("Bash", { command }), command).toBe(0);
     for (const command of [
       `cd "${main}" && git commit -m x`,
       `cd "${own}" && git commit -m x; cd "${main}" && git commit -m x`,
+      `cd "${own}" && git commit -m a && cd "${main}" && env git commit -m b`,
+      `cd "${own}" && git commit -m a && cd "${main}" && GIT_AUTHOR_NAME=x git commit -m b`,
+      `cd "${own}" && git commit -m a && cd "${main}" && command git commit -m b`,
+      `cd "${own}" && git commit -m a && cd "${main}" && { git commit -m b; }`,
+      `cd "${own}" && git commit -m a && cd "${main}" && if true; then git commit -m b; fi`,
+      `cd "${own}" && git commit -m a && cd "${main}" && git -P commit -m b`,
+      `cd "${own}" && git commit -m a && cd "${main}" && /usr/bin/git commit -m b`,
       'cd "$SOMEWHERE" && git commit -m x',
       `(cd "${own}" && ls); git commit -m x`,
       `cd "${own}"; cd - && git commit -m x`,
@@ -294,6 +303,59 @@ describe("require-skill hook", () => {
     expect(run("PowerShell", { command: "do { Start-Sleep 15 } until (Test-Path done)" })).toBe(0);
     // A fixed wait wrapped in a loop is still a fixed wait.
     expect(run("Bash", { command: "for i in 1; do sleep 240; done; cat out" })).toBe(2);
+  });
+
+  it("refuses piping mise run check or test into a filter, which hides failures and masks exit codes", async () => {
+    const refused = [
+      "mise run check | tail -20",
+      "mise run check 2>&1 | tail -n 30",
+      "mise run test foo_test.gd | head -40",
+      "mise run test foo_test.gd 2>&1 | grep -i fail",
+      "mise run check | rg error",
+      "mise run check 2>&1 | tee log.txt | tail -10",
+      "cd repo && mise run check | awk '{print}'",
+      "(mise run test 2>&1) | sed -n '1,80p'",
+      "{ mise run check; } 2>&1 | tail -20",
+      "(time mise run check --again) 2>&1 | tail -40",
+      "(timeout 500 mise run test 2>&1 | tail -25)",
+      "timeout 600 mise run check | tail -20",
+      "env X=1 mise run check | grep FAIL",
+      "if mise run check | grep -q err; then echo bad; fi",
+      "mise run check |& tail -20",
+      "mise run check |\n  tail -20",
+      "mise run check | /usr/bin/tail -20",
+      "mise run check | LC_ALL=C grep fail",
+      "mise run check | command grep fail",
+      "mise run check | xargs grep fail",
+      "mise -q run check | wc -l",
+      "mise check | sort",
+      "mise run test | Select-Object -Last 20",
+      "mise run test | select -Last 20",
+      "mise run check 2>&1 | Select-String FAIL",
+      "mise run test | sls FAIL",
+      "mise run check | Where-Object { $_ -match 'fail' }",
+      'bash -c "mise run check | tail -20"',
+    ];
+    expect(await letThrough(refused)).toEqual([]);
+    const allowed = [
+      "mise run check",
+      "mise run test rules/run/play_rules_test.gd",
+      "mise run check && git status",
+      "mise run check || echo failed",
+      "mise run check 2>&1",
+      "mise run check --help | head -20",
+      "(mise run check --help) | head -20",
+      "mise run check-art | tail -20",
+      "mise run test-x | grep a",
+      "mise run test:unit | tail -20",
+      "mise run check | tee check.log",
+      "mise run test a_test.gd || echo failed; git status | head -20",
+      "(mise run check); git status | head -20",
+      'rg "mise run check | tail" docs',
+      "cat > note.md <<'E'\nmise run check | tail -20\nE",
+      "mise run active | head -20",
+    ];
+    expect(await letThrough(allowed)).toEqual(allowed);
   });
 
   it("reads only a sleep's own words, and leaves waits that do not block alone", () => {

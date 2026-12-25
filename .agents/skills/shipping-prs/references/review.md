@@ -6,7 +6,7 @@ A fresh agent finds what the author did not think of, but only when given the ch
 
 Give the reviewer:
 
-- `<base>...<sha>`, read through git, with anything run in its own `git worktree add <temp> <sha>`, removed after and never using `git stash` (every worktree shares one list)
+- `<base>...<sha>` of a commit already landed (never tell a reviewer to wait for a commit), read through git, with anything run in its own `git worktree add <temp> <sha>`, removed after and never using `git stash` (every worktree shares one list)
 - the issue or request verbatim, then the draft description as a file to open only after reading the base code
 - this file, the related repositories' paths and the skills that fit the change
 - the limits: the user's own rules hold, someone else's code runs only with the user's OK, and pushing, posting and merging stay with the author
@@ -22,7 +22,7 @@ Each finding is a line, what breaks and for whom, and a repro that was run when 
 - **Both sides of every interface** (a request and its handler, a writer and its reader, two repositories) agree on names, shapes and limits.
 - **Mocks that change nothing.** `monkeypatch.setattr(module, "name")` must target the module that defines the name.
 - **Moved code.** Compare each moved definition at base and head (Python: `ast.dump`). A difference the description does not list is a finding.
-- **A second way to do a job** the project already does. Name the existing way. Check a `Design:` section's counts against the code.
+- **A second way to do a job** the project already does, or code nothing uses, in the files it edits. Name the existing way, or the search that found no use. Check a `Design:` section's counts against the code.
 - **A new check** (a test, lint or gate meant to catch a kind of mistake). One mind wrote both it and its planted mistakes, so a fresh agent on another of your plan's models, given the rule but not the check, writes realistic mistakes and correct cases. Report caught out of planted and false alarms out of correct. Close each miss or name it as a limit, then score a fresh blind set. A test of one behaviour needs only to fail with its fix undone.
 - **Exposure.** What becomes reachable and by whom, where each secret lives, an empty or default value abused before the real one is set, a free-tier limit someone could exhaust on purpose and, in a public repository, anything private in the diff or description.
 - **Docs the change makes false,** here, in related repositories and in the user's private notes. Quote the line. Net lines added to docs, rules or skills need a reason in the description.

@@ -163,7 +163,7 @@ function callsIn(
 
 const SUBCOMMANDS: Record<string, number> = { git: 1, gh: 2, npm: 1, pnpm: 1, uv: 1, docker: 1, mise: 2, cargo: 1 };
 const SKIPPED =
-  /^(cd|wait|export|set|echo|printf|true|then|do|done|else|fi|if|for|while|until|time|local|\w+=.*|[^\w./~-].*)$/;
+  /^(cd|wait|export|set|echo|printf|true|false|then|do|done|else|elif|fi|if|for|while|until|break|continue|seq|test|\[|\[\[|time|local|-\S*|\w+=.*|[^\w./~-].*)$/;
 
 /** The programs one shell command runs, such as `mise run check`, without their arguments. */
 export function programs(command: string): string[] {
@@ -218,7 +218,11 @@ function batches(calls: Call[]): Cost[] {
   for (const call of calls) groups.set(call.batch, [...(groups.get(call.batch) ?? []), call]);
   return [...groups.values()].map((group) => {
     const first = group.reduce((a, b) => (a.from <= b.from ? a : b));
-    const ran = group.flatMap((call) => (isShell(call) ? programs(call.command) : [call.tool]));
+    const hookRefused = (call: Call) => call.failed && /hook error:/i.test(call.output);
+    const active = group.filter((call) => !hookRefused(call));
+    const ran = (active.length ? active : group).flatMap((call) =>
+      isShell(call) ? programs(call.command) : [call.tool],
+    );
     const last = Math.max(...group.map((call) => call.to));
     const waited = group.some(
       (call) =>

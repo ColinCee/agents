@@ -24,16 +24,16 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Check every possible gap, however minor, then fix or file each real one; ask him only what stays undecided.
 - File bugs, requests and proven improvements to Linear Ready (default DEV, override BSE), cite IDs in PRs, one session each.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
-- Build only what is needed, one way per job; remove duplicates and fix every place a fault lives.
+- Leave code you touch cleaner: simplify, cut dead code, extract shared patterns, and fix faults everywhere they live.
 - Write no comments except a brief why the code cannot show.
 - Check built-in tool rules and maintained libraries before writing custom checks or helpers.
 - Guard only against real or catastrophic failures; keep tests a bug would fail.
 - Type and test logic; new tooling uses uv, ruff, ty or TypeScript, pnpm, Biome, Vitest; shell scripts call one program.
 - Name things for what they do, in Colin's words, with no catch-all folders.
 - Outside your own worktree, commit only named paths (`git commit -- <paths>`); ship by pull request after checks pass.
-- Before starting a subagent, run `node "$HOME/.agents/choose-subagent-model.mjs" search`, `review` or `build` and use the first model it lists.
+- Before any subagent (reviewers and testers too), run `node "$HOME/.agents/choose-subagent-model.mjs" search`, `review` or `build` and use its first model.
 - When comparing options, interleave repeated runs against one baseline and report the spread.
-- When a rule or setup file is wrong on `origin/main`, tell him; fix it now only if small.
+- When any rule, skill, hook or setup slows you, seems off or could improve, raise it for him to judge.
 
 ## In chat
 
