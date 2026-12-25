@@ -33,7 +33,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Outside your own worktree, commit only named paths (`git commit -- <paths>`); ship by pull request after checks pass.
 - Before any subagent (reviewers and testers too), run `node "$HOME/.agents/choose-subagent-model.mjs" search`, `review` or `build` and use its first model.
 - When comparing options, interleave repeated runs against one baseline and report the spread.
-- When a rule or setup file is wrong on `origin/main`, tell him; fix it now only if small.
+- When any rule, skill, hook or setup slows you, seems off or could improve, raise it for him to judge.
 
 ## In chat
 
