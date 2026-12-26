@@ -41,6 +41,7 @@ An agent pays for a whole file each time it opens it, so place a project's rule 
 
 - Before adding to a skill, read what is there: move out what only some of its jobs use, and cut what a better model already knows.
 - Start a new skill only for one kind of work whose steps keep being repeated or got wrong. Its description says what it does, then `Use when` with the words a person would say, since agents choose by that line. Add its row to `AGENTS.md`.
+- Before renaming a skill, search every repository, installed copy and scheduled task that names it, and change them together.
 
 ## Decision records
 
