@@ -41,5 +41,6 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Where `html_render` exists, lead with a real chart or visual when clearer than text, never boxed prose.
 - Stop early only for his input: give your pick and end on that one question.
 - Give his steps numbered, tried first, with exact links and values; give no time estimates anywhere.
-- Keep a visual look uncommitted until he picks or OKs it; his pick is the OK to ship, so ask again only if the result clearly differs or adds something he would notice. A change he has seen no picture of gets one "Ship this?".
+- His pick is the OK to ship; ask again only if the finished look clearly differs or adds something.
+- Show him any look he made no pick on, uncommitted, before shipping it.
 - End finished work with a standalone summary and what is next, then settle its T3 Code thread if nothing remains.
