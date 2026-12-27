@@ -94,7 +94,7 @@ function complete(page, field) {
 }
 function summary(issue) {
     const labels = complete(issue.labels, "labels").map((l) => (l.parent ? `${l.parent.name}=${l.name}` : l.name));
-    const blockedBy = complete(issue.inverseRelations, "relations")
+    const blockedBy = issue.inverseRelations.nodes
         .filter((r) => r.type === "blocks" && !FINISHED.includes(r.issue.state.type))
         .map((r) => r.issue.identifier);
     return [
@@ -105,6 +105,8 @@ function summary(issue) {
         issue.assignee && `@${issue.assignee.name}`,
         ...labels,
         blockedBy.length && `blocked by ${blockedBy.join(",")}`,
+        // One well-linked issue must not hide the whole list.
+        issue.inverseRelations.pageInfo.hasNextPage && "MORE LINKS NOT CHECKED, may be blocked",
         issue.title,
     ]
         .filter(Boolean)
@@ -151,6 +153,8 @@ async function readIssues(request, keys, states) {
     // One standard page of comments per issue keeps the batch bounded.
     const fields = `${FIELDS} id url description project { name id }
     comments(first: 50) { pageInfo { hasNextPage } nodes { createdAt user { name } body } }
+    linkedTo: relations(first: 20) { pageInfo { hasNextPage } nodes { type relatedIssue { identifier title state { name } } } }
+    linkedFrom: inverseRelations(first: 20) { pageInfo { hasNextPage } nodes { type issue { identifier title state { name } } } }
     ${states ? "team { key states { pageInfo { hasNextPage } nodes { name id } } }" : ""}`;
     const args = keys.map((_, i) => `$id${i}: String!`);
     const selections = keys.map((_, i) => `i${i}: issue(id: $id${i}) { ${fields} }`);
@@ -165,6 +169,14 @@ async function readIssues(request, keys, states) {
     const text = issues
         .map((issue) => {
         const comments = complete(issue.comments, "comments").map((c) => `Comment ${c.createdAt} ${c.user?.name ?? ""}\n${c.body}`);
+        const related = [
+            ...issue.linkedTo.nodes.map((r) => ({ type: r.type, ...r.relatedIssue })),
+            ...issue.linkedFrom.nodes.map((r) => ({ type: r.type, ...r.issue })),
+        ]
+            .filter((r) => r.type === "related")
+            .map((r) => `Related ${r.identifier} | ${r.state.name} | ${r.title}`);
+        if ([issue.linkedTo, issue.linkedFrom].some((links) => links.pageInfo.hasNextPage))
+            related.push("Related: more not shown");
         if (issue.team)
             workflows.set(issue.team.key, complete(issue.team.states, "states")
                 .map((s) => `${s.name}=${s.id}`)
@@ -173,6 +185,7 @@ async function readIssues(request, keys, states) {
             summary(issue),
             issue.id,
             issue.project && `Project ${issue.project.name} ${issue.project.id}`,
+            ...related,
             issue.description,
             ...comments,
         ]
