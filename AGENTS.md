@@ -13,7 +13,7 @@ The repository is public: no user-folder paths, emails or private hosts of the a
 - `.agents/skills/<name>/`: one folder per skill, deleted when a try shows it does not help.
 - **Two levels.** A checklist skill may name a focused skill for a step (`updating-docs`), with one line saying what to do when that skill is not installed. A focused skill does one job and never needs another.
 - `tools/*.ts` are the repository's own tools (validate, install), run through `pnpm`; the installer uses plain Node and no package, so it runs before `pnpm install`. Every test sits beside the code it tests.
-- `home/AGENTS.md`, `home/local.md`, `home/claude.md`, `home/antigravity.md`, `home/plugins.json`, and `home/hooks/` are the author's own user-level instructions, plugins and safety hooks. `pnpm install-home --apply` installs all of them and the skills (`--cloud`: skips `local.md`, for cloud environments). After merging a change to any of these on the author's machine, run it.
+- `home/AGENTS.md`, `home/local.md`, `home/claude.md`, `home/antigravity.md`, `home/plugins.json`, and `home/hooks/` are the author's own user-level instructions, plugins and safety hooks. `pnpm install-home --apply` installs all of them and the skills (`--cloud`: skips `local.md`, for cloud environments). Each of the author's machines installs a merged change by itself within about 10 minutes (`tools/update-home.ts`); run it by hand only on a new machine, or to have the change now.
 
 ## Safety
 
