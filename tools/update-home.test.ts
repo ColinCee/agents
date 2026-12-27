@@ -50,6 +50,23 @@ test("installs once for each change on either main, and only with --apply", () =
   expect(installs()).toBe("one\ntwo\ntwo\n");
 });
 
+test("only a successful scheduled check clears the watcher's marker, even when nothing changed", () => {
+  const { home, agents, change, update } = machine();
+  const waiting = join(home, ".agents", "updates", "waiting");
+  write(waiting, "");
+  expect(update("--apply")).toBe(0);
+  expect(existsSync(waiting)).toBe(false);
+  write(waiting, "");
+  expect(update()).toBe(0);
+  expect(existsSync(waiting)).toBe(true);
+  expect(update("--apply")).toBe(0);
+  expect(existsSync(waiting)).toBe(false);
+  change(agents, "broken", "x");
+  write(waiting, "");
+  expect(update("--apply")).toBe(2);
+  expect(existsSync(waiting)).toBe(true);
+});
+
 test("a failed install says why, is tried again, and clears once it works", () => {
   const { home, agents, change, update, installs, state } = machine();
   expect(update("--apply")).toBe(0);

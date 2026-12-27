@@ -28,9 +28,12 @@ import {
   registerScheduledTask,
   scheduledTaskMatches,
   startLaunchAgent,
+  WATCH_MINUTES,
   type WindowsTask,
+  watchUpdatesMac,
+  watchUpdatesVbs,
 } from "./scheduled-jobs.ts";
-import { describeUpdates, FOLDER as UPDATES } from "./update-home.ts";
+import { describeUpdates, FOLDER as UPDATES, WAITING } from "./update-home.ts";
 
 const UPDATE_MINUTES = 10;
 
@@ -263,10 +266,14 @@ async function main(): Promise<number> {
   const updatesItself = !cloud && !skipScheduledTasks;
   const updateScript = join(UPDATES, "update-home.mjs");
   const updateVbs = join(UPDATES, "run-hidden.vbs");
+  const watchVbs = join(UPDATES, "watch.vbs");
   // Without types, which also refuses a file Node cannot read, so a broken updater never replaces a working one.
   if (updatesItself) targets.push([updateScript, Buffer.from(stripTypeScriptTypes(readFileSync(UPDATE, "utf8")))]);
   if (updatesItself && process.platform === "win32")
-    targets.push([updateVbs, Buffer.from(hiddenNodeVbs(lastingNode(), updateScript, UPDATE_DESCRIPTION), "utf8")]);
+    targets.push(
+      [updateVbs, Buffer.from(hiddenNodeVbs(lastingNode(), updateScript, UPDATE_DESCRIPTION))],
+      [watchVbs, Buffer.from(`\uFEFF${watchUpdatesVbs(WAITING)}`, "utf16le")],
+    );
   for (const [name, target] of [
     ["~/.claude/settings.json", () => settingsTarget(plugins, temp)],
     ["~/.gemini/config/skills.json", geminiSkillsTarget],
@@ -333,6 +340,16 @@ async function main(): Promise<number> {
         everyMinutes: UPDATE_MINUTES,
         limitMinutes: 10,
       }),
+      hiddenTask(
+        watchVbs,
+        {
+          name: "Watch agent updates",
+          description: "Warn when agent rules and skills stop updating, even if Node cannot start",
+          everyMinutes: WATCH_MINUTES,
+          limitMinutes: WATCH_MINUTES,
+        },
+        true,
+      ),
     );
   let staleTasks: WindowsTask[];
   try {
@@ -341,12 +358,18 @@ async function main(): Promise<number> {
     console.error(`Error: could not inspect the scheduled tasks: ${(e as Error).message}`);
     return 2;
   }
-  const wantAgent =
+  const agents =
     updatesItself && process.platform === "darwin"
-      ? launchAgent(UPDATE_LABEL, [lastingNode(), updateScript, "--apply"], UPDATE_MINUTES)
-      : null;
+      ? [
+          { label: UPDATE_LABEL, command: [lastingNode(), updateScript, "--apply"], minutes: UPDATE_MINUTES },
+          { label: "agents.watch-updates", command: watchUpdatesMac(WAITING), minutes: WATCH_MINUTES },
+        ]
+      : [];
   // An install by hand also refreshes PATH, which a report from another shell would always see as different.
-  const agentStale = wantAgent !== null && !launchAgentMatches(UPDATE_LABEL, wantAgent, apply && !fromUpdate);
+  const launchAgents = agents.map(({ label, command, minutes }) => {
+    const plist = launchAgent(label, command, minutes);
+    return { label, plist, stale: !launchAgentMatches(label, plist, apply && !fromUpdate, command[0] as string) };
+  });
 
   let codexRuns: boolean | undefined;
   let codexTempStale = false;
@@ -363,7 +386,7 @@ async function main(): Promise<number> {
     stale.length > 0 ||
     retiredPaths.length > 0 ||
     staleTasks.length > 0 ||
-    agentStale ||
+    launchAgents.some((agent) => agent.stale) ||
     skills.changes.length > 0 ||
     codexRuns === false ||
     codexTempStale ||
@@ -375,7 +398,8 @@ async function main(): Promise<number> {
     for (const file of retiredPaths) console.log(`would remove (retired): ${file}`);
     for (const task of wantTasks)
       console.log(`${staleTasks.includes(task) ? "would configure" : "matches"} scheduled task: ${task.name}`);
-    if (wantAgent) console.log(`${agentStale ? "would start" : "matches"} launch agent: ${UPDATE_LABEL}`);
+    for (const { label, stale } of launchAgents)
+      console.log(`${stale ? "would start" : "matches"} launch agent: ${label}`);
     for (const change of skills.changes) console.log(`would ${change}`);
     if (!skills.changes.length) console.log(`matches: ${SHARED_SKILLS}`);
     if (codexRuns === false) console.log("would have Codex trust the hook");
@@ -422,12 +446,11 @@ async function main(): Promise<number> {
       registerScheduledTask(task);
       console.log(`configured scheduled task: ${task.name}`);
     }
-    // Restarting the launch agent would stop the very update that is running this.
-    if (wantAgent && agentStale && fromUpdate)
-      console.log("the launch agent changed: run `pnpm install-home --apply` here once");
-    else if (wantAgent && agentStale) {
-      await startLaunchAgent(UPDATE_LABEL, wantAgent);
-      console.log(`started launch agent: ${UPDATE_LABEL}`);
+    for (const { label, plist, stale } of launchAgents) {
+      if (!stale) continue;
+      const nextLogin = fromUpdate && label === UPDATE_LABEL;
+      await startLaunchAgent(label, plist, nextLogin);
+      console.log(`${nextLogin ? "saved for next login" : "started"} launch agent: ${label}`);
     }
   } catch (e) {
     console.error(`Error: could not set up the jobs this machine runs by itself: ${(e as Error).message}`);
