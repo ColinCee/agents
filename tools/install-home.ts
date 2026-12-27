@@ -1,6 +1,5 @@
 // Install home/AGENTS.md, local.md, claude.md, antigravity.md, plugins.json, hooks and skills for every coding agent on
 // this machine.
-import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -19,15 +18,31 @@ import { parseArgs } from "node:util";
 import { agentTemp, codexUsesTemp, commandVariables, setCodexTemp } from "./agent-temp.ts";
 import { codexRunsHook, trustCodexHook } from "./codex-hook-trust.ts";
 import { CLAUDE_SKILLS, planSkills, SHARED_SKILLS, type SkillPlan } from "./install-skills.ts";
+import {
+  hiddenNodeVbs,
+  hiddenTask,
+  lastingNode,
+  launchAgent,
+  launchAgentMatches,
+  queryScheduledTask,
+  registerScheduledTask,
+  scheduledTaskMatches,
+  startLaunchAgent,
+  type WindowsTask,
+} from "./scheduled-jobs.ts";
+import { describeUpdates, FOLDER as UPDATES } from "./update-home.ts";
+
+const UPDATE_MINUTES = 10;
 
 const HELP = `Install home/AGENTS.md, local.md (skipped with --cloud), claude.md (Claude Code only), antigravity.md
 (Antigravity only), plugins.json, hooks, skills and choose-subagent-model.mjs, and have Codex trust the hook, which it
 skips otherwise. Three skills are fetched from the homelab repository. Where D: is a Dev Drive, Claude Code and the commands Codex starts also get a
-temp folder on it (not with --cloud). Reports only unless --apply.
+temp folder on it (not with --cloud). Then this machine updates itself: every ${UPDATE_MINUTES} minutes it installs the latest main
+(tools/update-home.ts; not with --cloud). Reports only unless --apply.
 
   pnpm install-home                        # what would change
   pnpm install-home --apply                # write it
-  pnpm install-home --no-scheduled-tasks  # skip Windows Task Scheduler checks/updates
+  pnpm install-home --no-scheduled-tasks  # leave the jobs this machine runs by itself alone
   node tools/install-home.ts --apply --cloud  # no local.md, for a cloud environment's setup script;
                                               # plain Node 22, no pnpm
 
@@ -45,7 +60,11 @@ const HOOK = join(HOME, "hooks", "require-skill.mjs");
 // Temporary Windows workaround until T3 archives Codex sessions natively:
 // https://github.com/pingdotgg/t3code/discussions/62290
 const T3_CODEX_CLEANUP = join(REPO, "tools", "t3-codex-cleanup.ts");
+const UPDATE = join(REPO, "tools", "update-home.ts");
 const CHOOSE_MODEL = join(REPO, "tools", "choose-subagent-model.ts");
+const UPDATE_TASK = "Update agent rules and skills";
+const UPDATE_LABEL = "agents.update-home";
+const UPDATE_DESCRIPTION = "Installs the latest main of https://github.com/ColinCee/agents on this machine";
 const T3_CODEX_TASK = "Archive settled T3 Astra sessions";
 const T3_CODEX_TASK_DESCRIPTION =
   "Temporary workaround until T3 handles Codex session cleanup natively: https://github.com/pingdotgg/t3code/discussions/62290";
@@ -175,85 +194,11 @@ function keep(path: string): string {
   return backup;
 }
 
-export interface ScheduledTaskInfo {
-  exists: boolean;
-  execute?: string;
-  arguments?: string;
-  description?: string;
-}
-
-/** Generate a tiny WSH launcher so Windows Task Scheduler runs node.exe with no console window flash. */
-export function hiddenNodeVbs(nodeExe: string, scriptPath: string): string {
-  const quoteVbs = (value: string) => value.replaceAll('"', '""');
-  const command = `""${quoteVbs(nodeExe)}"" ""${quoteVbs(scriptPath)}"" --apply`;
-  return [
-    "' Temporary workaround until T3 archives Codex sessions natively:",
-    "' https://github.com/pingdotgg/t3code/discussions/62290",
-    'Set sh = CreateObject("WScript.Shell")',
-    `code = sh.Run("${command}", 0, True)`,
-    "WScript.Quit code",
-    "",
-  ].join("\r\n");
-}
-
-export function scheduledTaskMatches(
-  current: ScheduledTaskInfo,
-  want: { execute: string; arguments: string; description: string },
-): boolean {
-  if (!current.exists) return false;
-  return (
-    (current.execute ?? "").trim().toLowerCase() === want.execute.trim().toLowerCase() &&
-    (current.arguments ?? "").trim().toLowerCase() === want.arguments.trim().toLowerCase() &&
-    (current.description ?? "").trim() === want.description.trim()
-  );
-}
-
-function queryScheduledTask(taskName: string): ScheduledTaskInfo {
-  const script = [
-    "$t = Get-ScheduledTask -TaskName $env:AGENTS_TASK_NAME -ErrorAction SilentlyContinue",
-    "if (-not $t) { '{\"exists\":false}' } else {",
-    "  $a = $t.Actions | Select-Object -First 1",
-    "  @{ exists = $true; execute = [string]$a.Execute; arguments = [string]$a.Arguments; description = [string]$t.Description } | ConvertTo-Json -Compress",
-    "}",
-  ].join("\n");
-  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...process.env, AGENTS_TASK_NAME: taskName },
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || `powershell exited with ${result.status ?? "error"}`);
-  }
-  return JSON.parse(result.stdout.trim() || '{"exists":false}') as ScheduledTaskInfo;
-}
-
-function registerScheduledTask(want: { name: string; execute: string; arguments: string; description: string }): void {
-  const script = [
-    "$action = New-ScheduledTaskAction -Execute $env:AGENTS_TASK_EXE -Argument $env:AGENTS_TASK_ARGS",
-    "$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)",
-    "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew",
-    "Register-ScheduledTask -TaskName $env:AGENTS_TASK_NAME -Description $env:AGENTS_TASK_DESC -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null",
-  ].join("\n");
-  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env: {
-      ...process.env,
-      AGENTS_TASK_NAME: want.name,
-      AGENTS_TASK_DESC: want.description,
-      AGENTS_TASK_EXE: want.execute,
-      AGENTS_TASK_ARGS: want.arguments,
-    },
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || `powershell exited with ${result.status ?? "error"}`);
-  }
-}
-
 async function main(): Promise<number> {
   let apply: boolean;
   let cloud: boolean;
   let skipScheduledTasks: boolean;
+  let fromUpdate: boolean;
   try {
     const { values } = parseArgs({
       options: {
@@ -261,6 +206,7 @@ async function main(): Promise<number> {
         cloud: { type: "boolean", default: false },
         unattended: { type: "boolean", default: false },
         "no-scheduled-tasks": { type: "boolean", default: false },
+        "from-update": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -271,6 +217,7 @@ async function main(): Promise<number> {
     apply = Boolean(values.apply);
     cloud = Boolean(values.cloud || values.unattended);
     skipScheduledTasks = Boolean(values["no-scheduled-tasks"]);
+    fromUpdate = Boolean(values["from-update"]);
   } catch (e) {
     console.error(`${(e as Error).message}\n\n${HELP}`);
     return 2;
@@ -310,9 +257,16 @@ async function main(): Promise<number> {
   if (installT3Cleanup) {
     targets.push(
       [t3CodexScript, readFileSync(T3_CODEX_CLEANUP)],
-      [t3CodexVbs, Buffer.from(hiddenNodeVbs(process.execPath, t3CodexScript), "utf8")],
+      [t3CodexVbs, Buffer.from(hiddenNodeVbs(lastingNode(), t3CodexScript, T3_CODEX_TASK_DESCRIPTION), "utf8")],
     );
   }
+  const updatesItself = !cloud && !skipScheduledTasks;
+  const updateScript = join(UPDATES, "update-home.mjs");
+  const updateVbs = join(UPDATES, "run-hidden.vbs");
+  // Without types, which also refuses a file Node cannot read, so a broken updater never replaces a working one.
+  if (updatesItself) targets.push([updateScript, Buffer.from(stripTypeScriptTypes(readFileSync(UPDATE, "utf8")))]);
+  if (updatesItself && process.platform === "win32")
+    targets.push([updateVbs, Buffer.from(hiddenNodeVbs(lastingNode(), updateScript, UPDATE_DESCRIPTION), "utf8")]);
   for (const [name, target] of [
     ["~/.claude/settings.json", () => settingsTarget(plugins, temp)],
     ["~/.gemini/config/skills.json", geminiSkillsTarget],
@@ -333,6 +287,7 @@ async function main(): Promise<number> {
     );
     return 2;
   }
+  if (!apply && !cloud) console.log(describeUpdates());
   let skills: SkillPlan;
   try {
     skills = planSkills(REPO);
@@ -360,24 +315,38 @@ async function main(): Promise<number> {
       : []),
   ].filter((p) => existsSync(p) || isLink(p));
 
-  const wantTask =
-    installT3Cleanup && !skipScheduledTasks
-      ? {
-          name: T3_CODEX_TASK,
-          execute: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "wscript.exe"),
-          arguments: `//B //Nologo "${t3CodexVbs}"`,
-          description: T3_CODEX_TASK_DESCRIPTION,
-        }
-      : null;
-  let taskStale = false;
-  if (wantTask) {
-    try {
-      taskStale = !scheduledTaskMatches(queryScheduledTask(wantTask.name), wantTask);
-    } catch (e) {
-      console.error(`Error: could not inspect scheduled task "${wantTask.name}": ${(e as Error).message}`);
-      return 2;
-    }
+  const wantTasks: WindowsTask[] = [];
+  if (installT3Cleanup && !skipScheduledTasks)
+    wantTasks.push(
+      hiddenTask(t3CodexVbs, {
+        name: T3_CODEX_TASK,
+        description: T3_CODEX_TASK_DESCRIPTION,
+        everyMinutes: 5,
+        limitMinutes: 2,
+      }),
+    );
+  if (updatesItself && process.platform === "win32")
+    wantTasks.push(
+      hiddenTask(updateVbs, {
+        name: UPDATE_TASK,
+        description: UPDATE_DESCRIPTION,
+        everyMinutes: UPDATE_MINUTES,
+        limitMinutes: 10,
+      }),
+    );
+  let staleTasks: WindowsTask[];
+  try {
+    staleTasks = wantTasks.filter((task) => !scheduledTaskMatches(queryScheduledTask(task.name), task));
+  } catch (e) {
+    console.error(`Error: could not inspect the scheduled tasks: ${(e as Error).message}`);
+    return 2;
   }
+  const wantAgent =
+    updatesItself && process.platform === "darwin"
+      ? launchAgent(UPDATE_LABEL, [lastingNode(), updateScript, "--apply"], UPDATE_MINUTES)
+      : null;
+  // An install by hand also refreshes PATH, which a report from another shell would always see as different.
+  const agentStale = wantAgent !== null && !launchAgentMatches(UPDATE_LABEL, wantAgent, apply && !fromUpdate);
 
   let codexRuns: boolean | undefined;
   let codexTempStale = false;
@@ -393,7 +362,8 @@ async function main(): Promise<number> {
   const differs =
     stale.length > 0 ||
     retiredPaths.length > 0 ||
-    taskStale ||
+    staleTasks.length > 0 ||
+    agentStale ||
     skills.changes.length > 0 ||
     codexRuns === false ||
     codexTempStale ||
@@ -403,7 +373,9 @@ async function main(): Promise<number> {
     for (const [path] of targets)
       console.log(`${stale.some(([p]) => p === path) ? "would replace" : "matches"}: ${path}`);
     for (const file of retiredPaths) console.log(`would remove (retired): ${file}`);
-    if (wantTask) console.log(`${taskStale ? "would configure" : "matches"} scheduled task: ${wantTask.name}`);
+    for (const task of wantTasks)
+      console.log(`${staleTasks.includes(task) ? "would configure" : "matches"} scheduled task: ${task.name}`);
+    if (wantAgent) console.log(`${agentStale ? "would start" : "matches"} launch agent: ${UPDATE_LABEL}`);
     for (const change of skills.changes) console.log(`would ${change}`);
     if (!skills.changes.length) console.log(`matches: ${SHARED_SKILLS}`);
     if (codexRuns === false) console.log("would have Codex trust the hook");
@@ -423,7 +395,8 @@ async function main(): Promise<number> {
   }
   for (const [path, want] of stale) {
     mkdirSync(dirname(path), { recursive: true });
-    if (existsSync(path)) console.log(`kept ${keep(path)}`);
+    // An update by itself keeps only the settings others write to as well: git has the rest, and copies would pile up.
+    if (existsSync(path) && (!fromUpdate || path.endsWith(".json"))) console.log(`kept ${keep(path)}`);
     rmSync(path, { force: true });
     writeFileSync(path, want);
     console.log(`installed ${path}`);
@@ -444,14 +417,21 @@ async function main(): Promise<number> {
     console.error(`Error: ${(e as Error).message}`);
     return 2;
   }
-  if (wantTask && taskStale) {
-    try {
-      registerScheduledTask(wantTask);
-      console.log(`configured scheduled task: ${wantTask.name}`);
-    } catch (e) {
-      console.error(`Error: could not configure scheduled task "${wantTask.name}": ${(e as Error).message}`);
-      return 2;
+  try {
+    for (const task of staleTasks) {
+      registerScheduledTask(task);
+      console.log(`configured scheduled task: ${task.name}`);
     }
+    // Restarting the launch agent would stop the very update that is running this.
+    if (wantAgent && agentStale && fromUpdate)
+      console.log("the launch agent changed: run `pnpm install-home --apply` here once");
+    else if (wantAgent && agentStale) {
+      await startLaunchAgent(UPDATE_LABEL, wantAgent);
+      console.log(`started launch agent: ${UPDATE_LABEL}`);
+    }
+  } catch (e) {
+    console.error(`Error: could not set up the jobs this machine runs by itself: ${(e as Error).message}`);
+    return 2;
   }
   if (!differs) console.log("Everything already matches.");
   return 0;

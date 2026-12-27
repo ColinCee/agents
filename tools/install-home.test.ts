@@ -2,7 +2,6 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
-import { hiddenNodeVbs, scheduledTaskMatches } from "./install-home.js";
 import { run } from "./throwaway-home.ts";
 
 const HOME = resolve(import.meta.dirname, "..", "home");
@@ -203,35 +202,6 @@ test.skipIf(process.platform === "win32")("replaces a CLAUDE.md link without wri
   expect(readFileSync(join(home, ".claude", "AGENTS.md"), "utf8")).toBe(`${RULES}${CLAUDE}`);
   expect(lstatSync(join(home, ".claude", "CLAUDE.md")).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
-});
-
-test("builds a hidden WSH launcher and matches Windows scheduled task state case-insensitively", () => {
-  const vbs = hiddenNodeVbs("C:\\Program Files\\nodejs\\node.exe", "D:\\t3\\t3-codex-cleanup.ts");
-  expect(vbs).toContain("https://github.com/pingdotgg/t3code/discussions/62290");
-  expect(vbs).toContain(
-    'sh.Run("""C:\\Program Files\\nodejs\\node.exe"" ""D:\\t3\\t3-codex-cleanup.ts"" --apply", 0, True)',
-  );
-
-  const want = {
-    execute: "C:\\Windows\\System32\\wscript.exe",
-    arguments: '//B //Nologo "D:\\t3\\run-hidden.vbs"',
-    description: "Temporary workaround",
-  };
-  expect(scheduledTaskMatches({ exists: false }, want)).toBe(false);
-  expect(
-    scheduledTaskMatches(
-      {
-        exists: true,
-        execute: "c:\\windows\\system32\\wscript.exe",
-        arguments: '//b //nologo "d:\\t3\\run-hidden.vbs"',
-        description: "Temporary workaround",
-      },
-      want,
-    ),
-  ).toBe(true);
-  expect(
-    scheduledTaskMatches({ exists: true, execute: want.execute, arguments: want.arguments, description: "" }, want),
-  ).toBe(false);
 });
 
 test.skipIf(process.platform !== "win32")(

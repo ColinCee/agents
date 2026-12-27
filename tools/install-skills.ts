@@ -19,12 +19,12 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { HOMELAB } from "./update-home.ts";
 
 export const SHARED_SKILLS = join(homedir(), ".agents", "skills");
 export const CLAUDE_SKILLS = join(homedir(), ".claude", "skills");
 // Names what is ours: a later install removes a skill that has left its repository, and the hook refuses edits to these.
 const LIST = join(homedir(), ".agents", "installed-skills.json");
-const HOMELAB = process.env.AGENTS_HOMELAB_REPO ?? "https://github.com/ColinCee/homelab.git";
 const HOMELAB_SKILLS = ["controlling-home-assistant", "homelab-oncall", "reaching-homelab-devices"];
 
 // Each installed name becomes a folder to delete, so one such as ".." must not get through.
