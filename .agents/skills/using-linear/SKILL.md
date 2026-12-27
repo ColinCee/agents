@@ -21,7 +21,7 @@ sops exec-env path/to/secrets.sops.yaml "node scripts/linear-graphql.mjs read TE
 
 ## Pickup and edits
 
-Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming. Record worktree and branch.
+Follow repository routing, priority and label rules. Recheck state, assignee, comments, blockers, active workers and PRs before claiming, and read the issues linked as related before choosing an approach. Record worktree and branch.
 
 Preview mutations first. Ask before `--apply` unless the user or their rules already authorized that write. Preview cannot validate server fields or permissions. `update` and `create` print the changed issue. After any other write or a timeout, read it back before retrying.
 
@@ -29,7 +29,7 @@ Preview mutations first. Ask before `--apply` unless the user or their rules alr
 - Write one line per cause, not per symptom, listing every place it shows. Before filing, read the open issues (`queue`) and recently done ones (`--file` with `includeArchived: true`) that touch the same function, path or rule. Ask what one change would have prevented this fault and those, not whether they are the same bug: faults mended one by one in different lines can share a cause, such as a step kept in several copies. If the code or those issues show there is one, make that change the line or issue, naming every fault it explains: widen an open issue that covers it, or file a new one and close as duplicates the open ones it fully covers that nobody has started. Tell whoever is working on the others. Name a done issue in the description, never reopen or relate it (Linear refuses relations to an archived issue). If no such change shows, list the fault alone. Never rule out places that share the cause.
 - `create` a new issue with a project, state, priority, and a milestone where the project has them, since pickup puts issues without a priority or milestone last.
 - File bugs and requested work straight away, saying whether a bug was reproduced. Try an improvement idea first, in the same session, and file it only if the gain is real, with what the trial showed and the result to reach, as numbers where possible. If the trial needs its own session, file one question with the result that would drop it. It ends in a pull request, a ready issue or a dropped idea, never findings alone.
-- Relate issues with `issueRelationCreate` (check direction).
+- Link two open issues as related (`issueRelationCreate`, type `related`) only when the outcome of one could change the work on the other, never for a shared screen or theme. Use `blocks` when one cannot start before the other is done (check direction).
 
 ## Setup and administration
 

@@ -93,6 +93,8 @@ describe("Linear shortcuts", () => {
     state: { name: "Ready" },
     labels: page([{ name: "Review", parent: { name: "Need" } }]),
     inverseRelations: page([]),
+    linkedTo: page([]),
+    linkedFrom: page([]),
     comments: page([]),
   };
   const project = (issues: unknown[], after?: string) => ({ id: "p", name: "Test", issues: page(issues, after) });
@@ -138,22 +140,25 @@ describe("Linear shortcuts", () => {
     expect(result.stdout).toContain("P1 | Need=Review | blocked by T-4");
   });
 
-  test("rejects ambiguous projects and incomplete blocker data even in JSON mode", async () => {
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(reply({ projects: { nodes: [project([]), project([])] } }))
-      .mockResolvedValueOnce(
-        reply({ projects: { nodes: [project([{ ...issue, inverseRelations: page([], "more") }])] } }),
-      );
+  test("rejects ambiguous projects", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(reply({ projects: { nodes: [project([]), project([])] } }));
     expect(await run(["queue", "Test"], env)).toMatchObject({
       code: 1,
       stdout: "",
       stderr: expect.stringContaining("UUID"),
     });
-    expect(await run(["queue", "Test", "--json"], env)).toMatchObject({
-      code: 1,
-      stdout: "",
-      stderr: expect.stringContaining("relations"),
-    });
+  });
+
+  test("an issue with too many links says so and hides no other issue", async () => {
+    const many = { ...issue, inverseRelations: page([], "more"), linkedTo: page([], "more") };
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ projects: { nodes: [project([many, { ...issue, identifier: "T-2" }])] } }))
+      .mockResolvedValueOnce(reply({ i0: many }));
+    const queued = await run(["queue", "Test"], env);
+    expect(queued.code).toBe(0);
+    expect(queued.stdout.split("\n").filter((line) => line.includes("MORE LINKS"))).toHaveLength(1);
+    expect(queued.stdout).toContain("T-2");
+    expect((await run(["read", "T-1"], env)).stdout).toContain("Related: more not shown");
   });
 
   test("batches by variable, keeps full discussion text and prints workflow IDs once per team", async () => {
@@ -177,6 +182,27 @@ describe("Linear shortcuts", () => {
     expect(result.stdout).toContain("A\nB");
     expect(result.stdout).toContain("Review this");
     expect(result.stdout.match(/Ready=s/g)).toHaveLength(1);
+  });
+
+  test("lists related issues linked from either side, and nothing else", async () => {
+    const linked = (identifier: string) => ({ identifier, title: `Title ${identifier}`, state: { name: "Ready" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      reply({
+        i0: {
+          ...issue,
+          linkedTo: page([
+            { type: "related", relatedIssue: linked("T-7") },
+            { type: "blocks", relatedIssue: linked("T-8") },
+          ]),
+          linkedFrom: page([{ type: "related", issue: linked("T-9") }]),
+        },
+      }),
+    );
+    const { stdout } = await run(["read", "T-1"], env);
+    expect(stdout.match(/^Related .*$/gm)).toEqual([
+      "Related T-7 | Ready | Title T-7",
+      "Related T-9 | Ready | Title T-9",
+    ]);
   });
 
   test("never reports a partial read as complete", async () => {
