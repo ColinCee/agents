@@ -31,6 +31,7 @@ export const FOLDER = join(homedir(), ".agents", "updates");
 const CLONE = join(FOLDER, "agents");
 const STATE = join(FOLDER, "state.json");
 const LOCK = join(FOLDER, "running");
+export const WAITING = join(FOLDER, "waiting");
 /** Longer than any run lasts, so an older lock belongs to one that was stopped. */
 const LOCK_MINUTES = 15;
 
@@ -132,18 +133,19 @@ function main(): number {
   const state = readState();
   try {
     const want = latest();
-    if (state.installed === want && !state.failed) return 0;
-    if (!apply) {
-      console.log(`would install ${want}`);
-      return 1;
+    if (state.installed !== want || state.failed) {
+      if (!apply) {
+        console.log(`would install ${want}`);
+        return 1;
+      }
+      cloneForUpdates();
+      git("-C", CLONE, "fetch", "--quiet", "--depth", "1", "origin", "main");
+      git("-C", CLONE, "reset", "--quiet", "--hard", "FETCH_HEAD");
+      const out = run(process.execPath, [join(CLONE, "tools", "install-home.ts"), "--apply", "--from-update"], 5);
+      save({ installed: want, installedAt: new Date().toISOString() });
+      console.log(`${new Date().toISOString()} installed ${want}\n${out.trim()}`);
     }
-    cloneForUpdates();
-    git("-C", CLONE, "fetch", "--quiet", "--depth", "1", "origin", "main");
-    git("-C", CLONE, "reset", "--quiet", "--hard", "FETCH_HEAD");
-    // In its own process, so the installer that runs is the one just fetched.
-    const out = run(process.execPath, [join(CLONE, "tools", "install-home.ts"), "--apply", "--from-update"], 5);
-    save({ installed: want, installedAt: new Date().toISOString() });
-    console.log(`${new Date().toISOString()} installed ${want}\n${out.trim()}`);
+    if (apply) rmSync(WAITING, { force: true });
     return 0;
   } catch (e) {
     const failed = (e as Error).message;

@@ -13,16 +13,69 @@ export interface WindowsTask {
   limitMinutes: number;
 }
 
-/** The same Node by the name a version manager keeps for its major version, so an upgrade does not break the job. */
 export function lastingNode(node = process.execPath): string {
-  const lasting = node.replace(/([\\/]installs[\\/]node[\\/]\d+)\.\d+\.\d+(?=[\\/])/, "$1");
-  return existsSync(lasting) ? lasting : node;
+  const version = /([\\/]installs[\\/]node[\\/])(\d+)(?:\.\d+\.\d+)?(?=[\\/])/;
+  const global = node.replace(version, "$1global");
+  if (existsSync(global)) return global;
+  const major = node.replace(version, "$1$2");
+  return existsSync(major) ? major : node;
+}
+
+// Three missed checks warrant a warning. A nonempty marker means we've already allowed one long sleep.
+export const WATCH_MINUTES = 30;
+const MIN_AGE = WATCH_MINUTES * 0.5 * 60;
+const MAX_AGE = WATCH_MINUTES * 1.5 * 60;
+const WARNING = "Agent rules stopped updating. Check Node and run pnpm install-home --apply in the agents repo.";
+
+export function watchUpdatesVbs(waiting: string): string {
+  return [
+    'Set fs = CreateObject("Scripting.FileSystemObject")',
+    `marker = "${waiting}"`,
+    "age = 0",
+    "graceUsed = False",
+    "If fs.FileExists(marker) Then",
+    "  Set previous = fs.GetFile(marker)",
+    '  age = DateDiff("s", previous.DateLastModified, Now)',
+    "  graceUsed = previous.Size > 0",
+    "End If",
+    "Set pending = fs.CreateTextFile(marker, True)",
+    `If graceUsed Or age > ${MAX_AGE} Then pending.Write "1"`,
+    "pending.Close",
+    `If age >= ${MIN_AGE} And (graceUsed Or age <= ${MAX_AGE}) Then`,
+    `  CreateObject("WScript.Shell").Popup "${WARNING}", 0, "Agent updates", vbExclamation`,
+    "End If",
+    "",
+  ].join("\r\n");
+}
+
+export function watchUpdatesMac(waiting: string): string[] {
+  const script = `on run argv
+  set marker to item 1 of argv
+  set age to 0
+  set graceUsed to false
+  try
+    set previousInfo to info for (POSIX file marker)
+    set age to (current date) - (modification date of previousInfo)
+    set graceUsed to (size of previousInfo) > 0
+  end try
+  if graceUsed or age > ${MAX_AGE} then
+    do shell script "printf 1 > " & quoted form of marker
+  else
+    do shell script "/usr/bin/touch " & quoted form of marker
+  end if
+  if age >= ${MIN_AGE} and (graceUsed or age <= ${MAX_AGE}) then display alert "Agent updates" message "${WARNING}" as warning
+end run`;
+  return ["/usr/bin/osascript", "-e", script, waiting];
 }
 
 /** Runs `script` with wscript through the launcher at `vbs`, which shows no window. */
-export function hiddenTask(vbs: string, task: Omit<WindowsTask, "execute" | "arguments">): WindowsTask {
+export function hiddenTask(
+  vbs: string,
+  task: Omit<WindowsTask, "execute" | "arguments">,
+  allowDialogs = false,
+): WindowsTask {
   const execute = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "wscript.exe");
-  return { ...task, execute, arguments: `//B //Nologo "${vbs}"` };
+  return { ...task, execute, arguments: `${allowDialogs ? "" : "//B "}//Nologo "${vbs}"` };
 }
 
 export interface ScheduledTaskInfo {
@@ -82,6 +135,7 @@ export function queryScheduledTask(taskName: string): ScheduledTaskInfo {
 
 export function registerScheduledTask(want: WindowsTask): void {
   const script = [
+    "$ErrorActionPreference = 'Stop'",
     "$action = New-ScheduledTaskAction -Execute $env:AGENTS_TASK_EXE -Argument $env:AGENTS_TASK_ARGS",
     "$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes $env:AGENTS_TASK_EVERY)",
     "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes $env:AGENTS_TASK_LIMIT) -MultipleInstances IgnoreNew",
@@ -134,21 +188,24 @@ export function sameLaunchAgent(a: string, b: string): boolean {
 }
 
 const agentFile = (label: string): string => join(homedir(), "Library", "LaunchAgents", `${label}.plist`);
-const launchctl = (...args: string[]) => spawnSync("launchctl", args, { encoding: "utf8" });
+const launchctl = (...args: string[]) => spawnSync("launchctl", args, { encoding: "utf8", windowsHide: true });
 const domain = (): string => `gui/${process.getuid?.()}`;
 
-export function launchAgentMatches(label: string, want: string, samePath: boolean): boolean {
+export function launchAgentMatches(label: string, want: string, samePath: boolean, executable: string): boolean {
   const file = agentFile(label);
   if (!existsSync(file)) return false;
   const now = readFileSync(file, "utf8");
   if (samePath ? now !== want : !sameLaunchAgent(now, want)) return false;
-  return launchctl("print", `${domain()}/${label}`).status === 0;
+  const live = launchctl("print", `${domain()}/${label}`);
+  return live.status === 0 && live.stdout.split("\n").some((line) => line.trim() === `program = ${executable}`);
 }
 
-export async function startLaunchAgent(label: string, want: string): Promise<void> {
+export async function startLaunchAgent(label: string, want: string, nextLogin = false): Promise<void> {
   const file = agentFile(label);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, want);
+  // Booting out our own job would kill the installer. launchd reads the new command at login.
+  if (nextLogin) return;
   launchctl("bootout", `${domain()}/${label}`);
   // The old one can still be stopping, and launchd refuses the new one until it has gone.
   for (let tries = 0; tries < 50 && launchctl("print", `${domain()}/${label}`).status === 0; tries++)
