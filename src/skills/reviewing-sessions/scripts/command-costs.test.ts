@@ -96,6 +96,15 @@ test.each([
   expect(rows("Waits near")).toMatchObject([{ seconds: 450 }, { seconds: 450 }]);
 });
 
+test("the gap before an ended session resumes is not a wait", () => {
+  const content = "[Tool call interrupted: the session ended before this call's result was recorded]";
+  session("-game/one.jsonl", [...call("make all", 7200, { content, failed: true }), ...five()]);
+  expect(rows("Slowest")).toMatchObject([
+    { name: "ls", seconds: 300 },
+    { name: "make", seconds: 0 },
+  ]);
+});
+
 test("a hook-refused command is not blamed for a slow call sent beside it", () => {
   const batch = "m1";
   const refused = call("git commit -m x", 200, {

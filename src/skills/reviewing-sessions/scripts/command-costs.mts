@@ -35,6 +35,7 @@ Exit codes: 0 done, 2 bad arguments.`;
 const ROWS = 10; // a reviewer can look into a few causes a day, so a longer list only costs tokens
 const REAL_SESSION_CALLS = 5; // fewer is a gated or abandoned session, which is no evidence of how agents work
 const LONG_WAIT_S = 110; // Claude Code stops a command at 120 s by default, so this is a wait that hit or neared it
+const INTERRUPTED = /^\[(Tool|Agent) call interrupted: /; // written when the session resumes, maybe hours later
 const PICTURE_CHARS = 6000; // a screenshot costs about 1,700 tokens, as much as this much text
 const TOGETHER_MS = 10_000; // calls sent together report back within moments of the slowest one
 const DAY_MS = 86_400_000;
@@ -148,7 +149,7 @@ function callsIn(
         session,
         batch: started.batch,
         from: Date.parse(started.at),
-        to,
+        to: INTERRUPTED.test(output) ? Date.parse(started.at) : to,
         at: started.at,
         tool: started.block.name ?? "",
         command: String(input.command ?? input.file_path ?? ""),
