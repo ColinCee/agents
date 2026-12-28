@@ -319,7 +319,7 @@ if (isShell) {
   // Half the measured fixed sleeps ran on after the job they waited for had finished.
   if (!antigravity && !codex && args.run_in_background !== true && longestSleep(plain) >= 10)
     refuse(
-      "No fixed sleep in the foreground: it blocks the session and oversleeps. Start the job with run_in_background and end your turn, as its completion notice wakes you; wait for a condition with Monitor or a loop that checks it (`until grep -q DONE log; do sleep 5; done`), or for checks with `gh pr checks <number> --watch`.",
+      "No fixed sleep in the foreground: it blocks the session and oversleeps. For a job of your own, start it with run_in_background and end your turn: its completion notice wakes you, so never loop on its output. Only for what sends no notice, use Monitor or a loop that checks it (`until curl -sf <url>; do sleep 5; done`), or `gh pr checks <number> --watch`.",
     );
   if (tool === "Bash" && catWaits(command))
     refuse(
