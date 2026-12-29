@@ -18,7 +18,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         node: ["22", "24"]
         include:
-          - os: macos-latest
+          # Intel: a job for the few ARM Macs GitHub has waits 5 to 15 minutes, or is cancelled.
+          - os: macos-26-intel
             node: "24"
     runs-on: ${{ matrix.os }}
     steps:
