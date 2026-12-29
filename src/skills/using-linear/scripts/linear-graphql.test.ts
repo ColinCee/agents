@@ -260,7 +260,11 @@ describe("Linear shortcuts", () => {
     const named = (id: string, name: string, parent: unknown = null) => ({ id, name, team: null, parent });
     const model = { id: "g", name: "Model" };
     const team = { id: "t", key: "T", states: page([named("s1", "Ready"), named("s2", "Needs me")]) };
-    const project = { id: "p", name: "Big Game", projectMilestones: page([named("m", "First win")]) };
+    const project = {
+      id: "p",
+      name: "Big Game",
+      projectMilestones: page([named("and", "First & win"), named("m", "First win"), named("last", "Best & last")]),
+    };
     const labels = [named("old", "Opus 5", model), named("new", "Opus 5.6", model), named("bug", "Bug")];
     const folder = mkdtempSync(join(tmpdir(), "linear-"));
     const file = join(folder, "text.md");
@@ -318,6 +322,11 @@ describe("Linear shortcuts", () => {
           },
         },
       ]);
+    });
+
+    test("a name may leave out its &, which sops exec-env cannot pass on Windows", async () => {
+      await run(["update", "T-1", "--milestone", "best-last", "--apply"], env);
+      expect(sent).toMatchObject([{ input: { projectMilestoneId: "last" } }]);
     });
 
     test("a finished write is never reported as failed", async () => {
