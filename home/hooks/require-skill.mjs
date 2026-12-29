@@ -44,6 +44,8 @@ const git = (sub) =>
   new RegExp(`(^|[;&|(\\n]\\s*)git(\\.exe)?(\\s+(-[cC]\\s+("[^"]*"|'[^']*'|\\S+)|--[\\w-]+(=\\S+)?))*\\s+${sub}`);
 const mergeApi = at("gh", "api\\b[^;&|\\n]*\\/pulls\\/\\d+\\/merge\\b");
 const commit = git("commit\\b");
+// Not `commit-tree` or `commit-graph`, which leave what is staged alone.
+const commitsStaged = git("commit(?![\\w-])");
 
 function refuse(message) {
   if (antigravity) {
@@ -336,7 +338,11 @@ if (isShell) {
       `Never pipe \`mise run ${filtered}\` into a filter (\`tail\`, \`head\`, \`grep\`, \`rg\`): it already prints only failures and warnings, and piping masks its exit code. Run it directly.`,
     );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
-  if (commit.test(bare) && !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commit))) && !inOwnWorktree())
+  if (
+    commitsStaged.test(bare) &&
+    !/\s--\s+[^\s-]|--(amend|allow-empty|no-edit)\b/.test(bare.slice(bare.search(commitsStaged))) &&
+    !inOwnWorktree()
+  )
     refuse(
       "Commit only the paths you changed: `git commit -m <message> -- <paths>`. This checkout may hold other sessions' staged work. In a worktree of your own it needs no paths, if nothing before the commit has ` -C` or a `cd` beyond one plain path at the start (no `~`, `$` or bare backslash).",
     );

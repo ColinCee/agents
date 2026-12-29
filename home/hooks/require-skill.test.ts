@@ -164,6 +164,15 @@ describe("require-skill hook", () => {
     expect(run("Bash", { command: 'git -C "my repo" -c user.name=x commit -m y' })).toBe(2);
   });
 
+  it("lets git commit-tree through, but not a commit beside it or an AI credit in it", () => {
+    const tree = 'C=x\ngit -c user.name=x commit-tree "$TREE" -m "Records"';
+    expect(run("Bash", { command: tree })).toBe(0);
+    expect(run("Bash", { command: `${tree}; git commit -m x` })).toBe(2);
+    expect(
+      run("Bash", { command: 'git commit-tree abc -m "x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"' }),
+    ).toBe(2);
+  });
+
   it("refuses edits to installed copies, which the next install overwrites", () => {
     const home = (p: string) => join(fakeHome, p);
     expect(run("Edit", { file_path: home(".claude/skills/shipping-prs/SKILL.md") }, loaded)).toBe(2);
