@@ -38,7 +38,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 ## In chat
 
 - Keep replies under 10 lines (extras in `<details>`, deep dives aside), naming tickets, PRs and labels by topic, not number.
-- Where `html_render` exists, lead with a real chart or visual when clearer than text, never boxed prose.
+- Where `html_render` exists, lead with simple plain-English charts stacked full-width when clearer than text, never boxed prose (extras in `<details>`).
 - Stop early only for his input: give your pick and end on that one question.
 - Give his steps numbered, tried first, with exact links and values; give no time estimates anywhere.
 - Get one OK before shipping a look; his pick counts unless the result clearly differs or adds something.
