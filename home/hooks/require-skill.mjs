@@ -335,7 +335,7 @@ if (isShell) {
   const filtered = filteredCheck(command);
   if (filtered)
     refuse(
-      `Never pipe \`mise run ${filtered}\` into a filter (\`tail\`, \`head\`, \`grep\`, \`rg\`): it already prints only failures and warnings, and piping masks its exit code. Run it directly.`,
+      `Never pipe \`mise run ${filtered}\` into a filter (\`tail\`, \`head\`, \`grep\`, \`cut\`, \`sed\` and the like): it already prints only failures and warnings, and piping masks its exit code. Run it directly.`,
     );
   const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
   if (

@@ -21,7 +21,7 @@ read            Up to five issues with descriptions and comments
 update          Edit one issue and comment on it. A label replaces the one it excludes in its group
 create          File an issue. The first line of --body-file is its title
 --state, --label, --milestone, --project
-                By name, any case, with - for spaces and &, since sops exec-env loses both on Windows: --label opus-5.6
+                By UUID, or by name in any case, with - for spaces and &, since sops exec-env loses both on Windows: --label opus-5.6
 --body-file, --comment-file
                 UTF-8 Markdown, or - for stdin. With update, --body-file is the whole new description
 archive         Archive every finished issue in these teams, since they count toward a free plan's issue limit
@@ -268,7 +268,7 @@ const plain = (name) => name
     .toLowerCase()
     .replace(/[\s_-]+/g, "-");
 function pick(items, name, kind) {
-    const same = items.filter((item) => plain(item.name) === plain(name));
+    const same = items.filter((item) => item.id === name.trim().toLowerCase() || plain(item.name) === plain(name));
     // sops exec-env cannot pass an & on Windows, so a name may leave it out.
     const found = same.length ? same : items.filter((item) => plain(item.name.replaceAll("&", " ")) === plain(name));
     if (found.length === 1)
@@ -451,7 +451,7 @@ export async function run(argv, env = process.env) {
             return {
                 code: 2,
                 stdout: "",
-                stderr: "Expected queue <project>, read <1-5 issue IDs> [--states], update <issue key>, create <team key> or archive <team key>... [--apply]. All take --json.\n",
+                stderr: `Expected queue <project>, read <1-5 issue IDs> [--states], update <issue key>, create <team key> or archive <team key>... [--apply]. All take --json.\n${command === "queue" && ids.length > 1 ? "Write a project's name with - for spaces: queue big-game\n" : ""}`,
             };
         }
     }

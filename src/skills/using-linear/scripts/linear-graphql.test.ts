@@ -324,6 +324,11 @@ describe("Linear shortcuts", () => {
       ]);
     });
 
+    test("create takes the project UUID that queue and read print", async () => {
+      await run(["create", "T", "--body-file", file, "--project", "p", "--apply"], env);
+      expect(sent).toMatchObject([{ input: { projectId: "p" } }]);
+    });
+
     test("a name may leave out its &, which sops exec-env cannot pass on Windows", async () => {
       await run(["update", "T-1", "--milestone", "best-last", "--apply"], env);
       expect(sent).toMatchObject([{ input: { projectMilestoneId: "last" } }]);
@@ -366,6 +371,13 @@ describe("Linear shortcuts", () => {
         ["read", "T-1", "--state", "ready"],
       ])
         expect(await run(args, {})).toMatchObject({ code: 2 });
+    });
+  });
+
+  test("a project name split at its spaces is told how to write it", async () => {
+    expect(await run(["queue", "'Big", "Game'"], {})).toMatchObject({
+      code: 2,
+      stderr: expect.stringContaining("queue big-game"),
     });
   });
 
