@@ -42,4 +42,4 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Stop early only for his input: give your pick and end on that one question.
 - Give his steps numbered, tried first, with exact links and values; give no time estimates anywhere.
 - Get one OK before shipping a look; his pick counts unless the result clearly differs or adds something.
-- End finished work with a standalone summary and what is next, then settle its T3 Code thread if nothing remains.
+- End with a standalone summary and next steps; settle T3 threads only when all work and tickets are resolved.
