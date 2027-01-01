@@ -22,7 +22,7 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Never print, commit, unlock or ask in chat for a secret; he enters it himself or in a private card.
 - Private records go in the `notes` repository.
 - Check every possible gap, then fix or file each real one; ask him only undecided things, all at once.
-- File work to Linear Ready (default DEV, override BSE), grouped in one ticket per screen or feature, one session each.
+- File Linear Ready work (default DEV, override BSE), one ticket per screen or feature, one thread per ticket.
 - Do it yourself, except money, secrets, private data, remote GPU jobs, big PC changes, irreversible or unasked public work.
 - Leave code you touch cleaner: simplify, cut dead code, extract shared patterns, and fix faults everywhere they live.
 - Write no comments except a brief why the code cannot show.
@@ -42,4 +42,4 @@ Every turn reads this; a project's `AGENTS.md` wins over it.
 - Stop early only for his input: give your pick and end on that one question.
 - Give his steps numbered, tried first, with exact links and values; give no time estimates anywhere.
 - Get one OK before shipping a look; his pick counts unless the result clearly differs or adds something.
-- End with a standalone summary and next steps; settle T3 threads only when all work and tickets are resolved.
+- Settle each T3 thread when its own work is done, ending with a standalone summary and next steps.
